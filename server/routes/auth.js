@@ -1,0 +1,18 @@
+const express = require("express");
+const router = express.Router();
+const authController = require("../controllers/authController");
+const { authenticateToken } = require("../middleware/auth");
+
+// Публичные маршруты
+router.post(
+  "/register",
+  authController.validateRegister,
+  authController.register,
+);
+router.post("/login", authController.login);
+
+// Защищенные маршруты (требуют авторизации)
+router.get("/profile", authenticateToken, authController.getProfile);
+router.put("/profile", authenticateToken, authController.updateProfile);
+
+module.exports = router;

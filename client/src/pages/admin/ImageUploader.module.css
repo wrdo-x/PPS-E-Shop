@@ -1,0 +1,128 @@
+.imageUploader {
+  margin: var(--spacing-lg) 0;
+}
+
+.dropzone {
+  border: 2px dashed var(--medium-gray);
+  border-radius: var(--border-radius-md);
+  padding: var(--spacing-xl);
+  text-align: center;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  background-color: var(--light-gray);
+}
+
+.dropzone:hover {
+  border-color: var(--primary-color);
+  background-color: #e8f4fd;
+}
+
+.dragActive {
+  border-color: var(--primary-color);
+  background-color: #e8f4fd;
+}
+
+.dropzoneContent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.icon {
+  font-size: 3rem;
+}
+
+.hint {
+  color: var(--text-light);
+  font-size: 0.875rem;
+}
+
+.uploading {
+  text-align: center;
+  padding: var(--spacing-md);
+  color: var(--primary-color);
+  font-weight: 500;
+}
+
+.error {
+  color: var(--danger-color);
+  padding: var(--spacing-sm);
+  text-align: center;
+}
+
+.imageGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--spacing-md);
+  margin-top: var(--spacing-lg);
+}
+
+.imageItem {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--border-radius-sm);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.imageItem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.imageOverlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--spacing-sm);
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.imageItem:hover .imageOverlay {
+  opacity: 1;
+}
+
+.mainBadge {
+  background-color: var(--primary-color);
+  color: var(--white);
+  padding: 2px 8px;
+  border-radius: var(--border-radius-sm);
+  font-size: 0.75rem;
+  align-self: flex-start;
+}
+
+.imageActions {
+  display: flex;
+  gap: var(--spacing-xs);
+  justify-content: flex-end;
+}
+
+.setMainBtn,
+.deleteBtn {
+  background: var(--white);
+  border: none;
+  border-radius: var(--border-radius-sm);
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: all var(--transition-fast);
+}
+
+.setMainBtn:hover {
+  background-color: var(--warning-color);
+  color: var(--white);
+}
+
+.deleteBtn:hover {
+  background-color: var(--danger-color);
+  color: var(--white);
+}
