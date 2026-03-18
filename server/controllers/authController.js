@@ -4,17 +4,75 @@ const { body, validationResult } = require("express-validator");
 const pool = require("../config/database");
 const { JWT_SECRET } = require("../middleware/auth");
 
+const NAME_REGEX = /^[A-Za-zА-Яа-яЁё\s-]+$/;
+const PHONE_REGEX = /^\+7\d{10}$/;
+
+function normalizeRuPhoneToE164(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (!digits) return "";
+
+  let d = digits;
+  if (d.startsWith("8")) d = `7${d.slice(1)}`;
+  if (!d.startsWith("7")) d = `7${d}`;
+  d = d.slice(0, 11);
+  if (d.length !== 11) return "";
+  return `+${d}`;
+}
+
 // Валидация регистрации
 const validateRegister = [
   body("email")
     .isEmail()
-    .normalizeEmail()
+    .trim()
     .withMessage("Введите корректный email"),
   body("password")
     .isLength({ min: 6 })
     .withMessage("Пароль должен быть минимум 6 символов"),
-  body("first_name").notEmpty().withMessage("Имя обязательно"),
-  body("last_name").notEmpty().withMessage("Фамилия обязательна"),
+  body("first_name")
+    .trim()
+    .notEmpty()
+    .withMessage("Имя обязательно")
+    .matches(NAME_REGEX)
+    .withMessage("Имя должно содержать только буквы, пробел или дефис"),
+  body("last_name")
+    .trim()
+    .notEmpty()
+    .withMessage("Фамилия обязательна")
+    .matches(NAME_REGEX)
+    .withMessage("Фамилия должна содержать только буквы, пробел или дефис"),
+  body("phone")
+    .optional({ nullable: true })
+    .customSanitizer((v) => (v ? normalizeRuPhoneToE164(v) : v))
+    .custom((v) => !v || PHONE_REGEX.test(v))
+    .withMessage("Телефон должен быть в формате +7 (999) 999-99-99"),
+];
+
+// Валидация обновления профиля
+const validateUpdateProfile = [
+  body("first_name")
+    .optional()
+    .trim()
+    .notEmpty()
+    .withMessage("Имя не может быть пустым")
+    .matches(NAME_REGEX)
+    .withMessage("Имя должно содержать только буквы, пробел или дефис"),
+  body("last_name")
+    .optional()
+    .trim()
+    .notEmpty()
+    .withMessage("Фамилия не может быть пустой")
+    .matches(NAME_REGEX)
+    .withMessage("Фамилия должна содержать только буквы, пробел или дефис"),
+  body("phone")
+    .optional({ nullable: true })
+    .customSanitizer((v) => (v ? normalizeRuPhoneToE164(v) : v))
+    .custom((v) => !v || PHONE_REGEX.test(v))
+    .withMessage("Телефон должен быть в формате +7 (999) 999-99-99"),
+  body("avatar_url")
+    .optional({ nullable: true })
+    .trim()
+    .isURL({ require_protocol: true })
+    .withMessage("avatar_url должен быть корректным URL"),
 ];
 
 // Регистрация
@@ -26,7 +84,9 @@ const register = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { email, password, first_name, last_name, phone } = req.body;
+    const rawEmail = req.body.email;
+    const email = typeof rawEmail === "string" ? rawEmail.trim() : rawEmail;
+    const { password, first_name, last_name, phone } = req.body;
 
     // Проверяем, существует ли пользователь
     const existingUser = await pool.query(
@@ -82,7 +142,9 @@ const register = async (req, res) => {
 // Вход
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const rawEmail = req.body.email;
+    const email = typeof rawEmail === "string" ? rawEmail.trim() : rawEmail;
+    const { password } = req.body;
     console.log("Попытка входа:", { email }); // Отладка
 
     if (!email || !password) {
@@ -184,18 +246,24 @@ const getProfile = async (req, res) => {
 // Обновить профиль
 const updateProfile = async (req, res) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
     const userId = req.user.id;
-    const { first_name, last_name, phone } = req.body;
+    const { first_name, last_name, phone, avatar_url } = req.body;
 
     const result = await pool.query(
       `UPDATE users 
        SET first_name = COALESCE($1, first_name),
            last_name = COALESCE($2, last_name),
            phone = COALESCE($3, phone),
+           avatar_url = COALESCE($4, avatar_url),
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $4
+       WHERE id = $5
        RETURNING id, email, first_name, last_name, phone, role, avatar_url`,
-      [first_name, last_name, phone, userId],
+      [first_name, last_name, phone, avatar_url, userId],
     );
 
     res.json({
@@ -210,6 +278,7 @@ const updateProfile = async (req, res) => {
 
 module.exports = {
   validateRegister,
+  validateUpdateProfile,
   register,
   login,
   getProfile,

@@ -185,6 +185,7 @@ const getFeaturedProducts = async (req, res) => {
         p.name,
         p.price,
         p.old_price,
+        p.quantity,
         p.quantity > 0 as in_stock,
         p.rating,
         p.review_count,

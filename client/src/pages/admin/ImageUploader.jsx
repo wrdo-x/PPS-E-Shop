@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
+import api from "../../services/api";
 import styles from "./ImageUploader.module.css";
 
 const ImageUploader = ({ productId, onImagesUploaded }) => {
@@ -18,23 +19,10 @@ const ImageUploader = ({ productId, onImagesUploaded }) => {
       });
 
       try {
-        const token = localStorage.getItem("token");
-        const response = await fetch(
-          `http://localhost:5000/api/admin/products/${productId}/images`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-            body: formData,
-          },
+        const data = await api.post(
+          `/admin/products/${productId}/images`,
+          formData,
         );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || "Ошибка загрузки");
-        }
 
         setImages((prev) => [...prev, ...data.images]);
         if (onImagesUploaded) {
@@ -60,20 +48,7 @@ const ImageUploader = ({ productId, onImagesUploaded }) => {
 
   const handleDeleteImage = async (imageId) => {
     try {
-      const token = localStorage.getItem("token");
-      const response = await fetch(
-        `http://localhost:5000/api/admin/products/images/${imageId}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error("Ошибка удаления");
-      }
+      await api.delete(`/admin/products/images/${imageId}`);
 
       setImages((prev) => prev.filter((img) => img.id !== imageId));
     } catch (err) {
@@ -83,20 +58,7 @@ const ImageUploader = ({ productId, onImagesUploaded }) => {
 
   const handleSetMain = async (imageId) => {
     try {
-      const token = localStorage.getItem("token");
-      const response = await fetch(
-        `http://localhost:5000/api/admin/products/images/${imageId}/set-main`,
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error("Ошибка установки главного изображения");
-      }
+      await api.put(`/admin/products/images/${imageId}/set-main`);
 
       setImages((prev) =>
         prev.map((img) => ({

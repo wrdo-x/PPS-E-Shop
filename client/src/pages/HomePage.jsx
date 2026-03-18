@@ -3,6 +3,7 @@ import Layout from "../components/layout/Layout";
 import HeroBanner from "../components/home/HeroBanner";
 import ProductGrid from "../components/products/ProductGrid";
 import api from "../services/api";
+import ProductCartActions from "../features/cart/ProductCartActions";
 import styles from "./HomePage.module.css";
 
 const HomePage = () => {
@@ -55,12 +56,21 @@ const HomePage = () => {
       <div className="container">
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Популярные товары</h2>
-          <ProductGrid products={products} loading={loading} error={error} />
+          <ProductGrid
+            products={products}
+            loading={loading}
+            error={error}
+            renderActions={(p) => <ProductCartActions product={p} />}
+          />
         </section>
 
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Рекомендуем для вас</h2>
-          <ProductGrid products={featuredProducts} loading={featuredLoading} />
+          <ProductGrid
+            products={featuredProducts}
+            loading={featuredLoading}
+            renderActions={(p) => <ProductCartActions product={p} />}
+          />
         </section>
 
         <section className={styles.benefits}>

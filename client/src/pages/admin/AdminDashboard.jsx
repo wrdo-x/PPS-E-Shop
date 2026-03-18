@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import Layout from "../../components/layout/Layout";
+import api from "../../services/api";
 import styles from "./Admin.module.css";
 
 const AdminDashboard = () => {
@@ -8,6 +9,21 @@ const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const fetchStats = useCallback(async () => {
+    try {
+      const data = await api.get("/admin/stats");
+      setStats(data);
+    } catch (err) {
+      if (err?.status === 403) {
+        navigate("/");
+        return;
+      }
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate]);
 
   useEffect(() => {
     // Проверяем, админ ли пользователь
@@ -18,33 +34,7 @@ const AdminDashboard = () => {
     }
 
     fetchStats();
-  }, [navigate]);
-
-  const fetchStats = async () => {
-    try {
-      const token = localStorage.getItem("token");
-      const response = await fetch("http://localhost:5000/api/admin/stats", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        if (response.status === 403) {
-          navigate("/");
-          return;
-        }
-        throw new Error("Ошибка при загрузке статистики");
-      }
-
-      const data = await response.json();
-      setStats(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [navigate, fetchStats]);
 
   if (loading)
     return (

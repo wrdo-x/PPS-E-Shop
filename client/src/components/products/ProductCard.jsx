@@ -3,17 +3,12 @@ import { Link } from "react-router-dom";
 import styles from "./ProductCard.module.css";
 import { getImageUrl, handleImageError } from "../../utils/imageHelper";
 
-const API_URL = "http://localhost:5000";
-
-const ProductCard = ({ product }) => {
+const ProductCard = ({ product, actions = null }) => {
   const {
     id,
     name,
     price,
     old_price,
-    rating = 4.5,
-    review_count = 0,
-    image,
     in_stock = true,
   } = product;
 
@@ -57,6 +52,8 @@ const ProductCard = ({ product }) => {
           </div>
         </div>
       </Link>
+
+      {actions && <div className={styles.actions}>{actions}</div>}
     </div>
   );
 };

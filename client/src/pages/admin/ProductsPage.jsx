@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import Layout from "../../components/layout/Layout";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import { getImageUrl, handleImageError } from "../../utils/imageHelper"; // Импортируем хелперы
 import styles from "./Admin.module.css";
 import useSubmitProtection from "../../hooks/useSubmitProtection";
+import api from "../../services/api";
 
 const ProductsPage = () => {
   const navigate = useNavigate();
@@ -35,21 +36,11 @@ const ProductsPage = () => {
   const [deleteType, setDeleteType] = useState("soft");
 
   const deleteProduct = async (productId, type) => {
-    const token = localStorage.getItem("token");
     const endpoint =
       type === "hard"
-        ? `http://localhost:5000/api/admin/products/${productId}/hard`
-        : `http://localhost:5000/api/admin/products/${productId}`;
-
-    const response = await fetch(endpoint, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error || "Ошибка при удалении");
-    }
+        ? `/admin/products/${productId}/hard`
+        : `/admin/products/${productId}`;
+    await api.delete(endpoint);
 
     setSuccess(`✅ Товар удален`);
     await fetchProducts();
@@ -59,7 +50,6 @@ const ProductsPage = () => {
 
   const {
     isSubmitting,
-    error: submitError,
     execute,
   } = useSubmitProtection(deleteProduct);
 
@@ -71,7 +61,7 @@ const ProductsPage = () => {
   }, []);
 
   // Функция фильтрации и поиска
-  const filterProducts = () => {
+  const filterProducts = useCallback(() => {
     let filtered = [...products];
 
     // Поиск по названию, описанию, ID
@@ -126,22 +116,19 @@ const ProductsPage = () => {
 
     setFilteredProducts(filtered);
     setCurrentPage(1);
-  };
+  }, [products, searchTerm, statusFilter, categoryFilter, brandFilter, sortBy]);
 
   // Применение фильтров
   useEffect(() => {
     if (products.length > 0) {
       filterProducts();
     }
-  }, [products, searchTerm, statusFilter, categoryFilter, brandFilter, sortBy]);
+  }, [products, filterProducts]);
 
   const fetchProducts = async () => {
     try {
       setLoading(true);
-      const response = await fetch(
-        "http://localhost:5000/api/products?limit=1000&includeInactive=true",
-      );
-      const data = await response.json();
+      const data = await api.getProducts({ limit: 1000, includeInactive: true });
       setProducts(data.products || []);
     } catch (err) {
       setError("Ошибка при загрузке товаров");
@@ -152,8 +139,7 @@ const ProductsPage = () => {
 
   const fetchCategories = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/categories");
-      const data = await response.json();
+      const data = await api.get("/categories");
       setCategories(data || []);
     } catch (err) {
       console.error("Ошибка загрузки категорий:", err);
@@ -162,8 +148,7 @@ const ProductsPage = () => {
 
   const fetchBrands = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/brands");
-      const data = await response.json();
+      const data = await api.get("/brands");
       setBrands(data || []);
     } catch (err) {
       console.error("Ошибка загрузки брендов:", err);
@@ -192,16 +177,7 @@ const ProductsPage = () => {
 
   const handleRestore = async (id) => {
     try {
-      const token = localStorage.getItem("token");
-      const response = await fetch(
-        `http://localhost:5000/api/admin/products/${id}/restore`,
-        {
-          method: "PUT",
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
-
-      if (!response.ok) throw new Error("Ошибка при восстановлении");
+      await api.put(`/admin/products/${id}/restore`);
 
       setSuccess(`✅ Товар восстановлен`);
       await fetchProducts();

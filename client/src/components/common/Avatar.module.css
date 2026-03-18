@@ -1,0 +1,32 @@
+.wrap {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.image {
+  border-radius: 50%;
+  border: 1px solid var(--medium-gray);
+  object-fit: cover;
+  background: var(--light-gray);
+  box-shadow: var(--shadow-sm);
+}
+
+.name {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: center;
+  line-height: 1.2;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subtle {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+

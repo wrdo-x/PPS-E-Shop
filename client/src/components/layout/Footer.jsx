@@ -12,12 +12,6 @@ const Footer = () => {
             <h3 className={styles.title}>О нас</h3>
             <ul className={styles.links}>
               <li>
-                <Link to="/about">О компании</Link>
-              </li>
-              <li>
-                <Link to="/contacts">Контакты</Link>
-              </li>
-              <li>
                 <Link to="/delivery">Доставка</Link>
               </li>
               <li>

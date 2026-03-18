@@ -1,0 +1,16 @@
+**/node_modules/
+**/logs/
+**/.env
+**/.env.*
+
+# runtime uploads / user content
+server/uploads/
+uploads/
+
+# build outputs
+client/build/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+

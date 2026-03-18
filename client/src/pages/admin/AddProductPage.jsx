@@ -2,13 +2,12 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDropzone } from "react-dropzone";
 import Layout from "../../components/layout/Layout";
-import { getImageUrl } from "../../utils/imageHelper";
 import useSubmitProtection from "../../hooks/useSubmitProtection";
+import api from "../../services/api";
 import styles from "./Admin.module.css";
 
 const AddProductPage = () => {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
@@ -33,15 +32,21 @@ const AddProductPage = () => {
   }, []);
 
   const fetchCategories = async () => {
-    const response = await fetch("http://localhost:5000/api/categories");
-    const data = await response.json();
-    setCategories(data || []);
+    try {
+      const data = await api.get("/categories");
+      setCategories(data || []);
+    } catch {
+      setCategories([]);
+    }
   };
 
   const fetchBrands = async () => {
-    const response = await fetch("http://localhost:5000/api/brands");
-    const data = await response.json();
-    setBrands(data || []);
+    try {
+      const data = await api.get("/brands");
+      setBrands(data || []);
+    } catch {
+      setBrands([]);
+    }
   };
 
   const onDrop = (acceptedFiles) => {
@@ -79,15 +84,7 @@ const AddProductPage = () => {
   };
 
   const createProduct = async () => {
-    const token = localStorage.getItem("token");
-
-    const response = await fetch("http://localhost:5000/api/admin/products", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
+    const data = await api.post("/admin/products", {
         ...formData,
         price: parseFloat(formData.price),
         old_price: formData.old_price ? parseFloat(formData.old_price) : null,
@@ -95,35 +92,13 @@ const AddProductPage = () => {
         specifications: formData.specifications
           ? JSON.parse(formData.specifications)
           : {},
-      }),
     });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      // Если ошибка 400 - показываем сообщение от сервера
-      if (response.status === 400) {
-        throw new Error(data.error || "Ошибка при создании товара");
-      }
-      throw new Error("Ошибка сервера");
-    }
 
     if (files.length > 0) {
       const imageFormData = new FormData();
       files.forEach((file) => imageFormData.append("images", file));
 
-      const imageResponse = await fetch(
-        `http://localhost:5000/api/admin/products/${data.id}/images`,
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-          body: imageFormData,
-        },
-      );
-
-      if (!imageResponse.ok) {
-        throw new Error("Ошибка при загрузке изображений");
-      }
+      await api.post(`/admin/products/${data.id}/images`, imageFormData);
     }
 
     setSuccess("✅ Товар успешно создан!");

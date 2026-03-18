@@ -20,6 +20,8 @@
   text-decoration: none;
   color: var(--text-primary);
   flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .imageContainer {
@@ -82,6 +84,14 @@
 .content {
   padding: var(--spacing-md);
   flex: 1;
+}
+
+.actions {
+  margin-top: auto;
+  padding: 0 var(--spacing-md) var(--spacing-md);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
 }
 
 .title {

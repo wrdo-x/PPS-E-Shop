@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDropzone } from "react-dropzone";
 import Layout from "../../components/layout/Layout";
 import { getImageUrl, handleImageError } from "../../utils/imageHelper";
 import useSubmitProtection from "../../hooks/useSubmitProtection";
 import styles from "./Admin.module.css";
+import api from "../../services/api";
 
 const EditProductPage = () => {
   const { id } = useParams();
@@ -29,22 +30,9 @@ const EditProductPage = () => {
     specifications: "{}",
   });
 
-  useEffect(() => {
-    fetchProduct();
-    fetchCategories();
-    fetchBrands();
-  }, [id]);
-
-  const fetchProduct = async () => {
+  const fetchProduct = useCallback(async () => {
     try {
-      const token = localStorage.getItem("token");
-      const response = await fetch(
-        `http://localhost:5000/api/admin/products/${id}`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
-      const data = await response.json();
+      const data = await api.get(`/admin/products/${id}`);
 
       setFormData({
         name: data.name || "",
@@ -64,12 +52,17 @@ const EditProductPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    fetchProduct();
+    fetchCategories();
+    fetchBrands();
+  }, [id, fetchProduct]);
 
   const fetchCategories = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/categories");
-      const data = await response.json();
+      const data = await api.get("/categories");
       setCategories(data || []);
     } catch (err) {
       console.error("Ошибка загрузки категорий:", err);
@@ -78,8 +71,7 @@ const EditProductPage = () => {
 
   const fetchBrands = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/brands");
-      const data = await response.json();
+      const data = await api.get("/brands");
       setBrands(data || []);
     } catch (err) {
       console.error("Ошибка загрузки брендов:", err);
@@ -105,14 +97,7 @@ const EditProductPage = () => {
     if (!window.confirm("Удалить изображение?")) return;
 
     try {
-      const token = localStorage.getItem("token");
-      await fetch(
-        `http://localhost:5000/api/admin/products/images/${imageId}`,
-        {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
+      await api.delete(`/admin/products/images/${imageId}`);
       setExistingImages((prev) => prev.filter((img) => img.id !== imageId));
     } catch (err) {
       setError("Ошибка при удалении");
@@ -121,14 +106,7 @@ const EditProductPage = () => {
 
   const setMainImage = async (imageId) => {
     try {
-      const token = localStorage.getItem("token");
-      await fetch(
-        `http://localhost:5000/api/admin/products/images/${imageId}/set-main`,
-        {
-          method: "PUT",
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
+      await api.put(`/admin/products/images/${imageId}/set-main`);
 
       setExistingImages((prev) =>
         prev.map((img) => ({
@@ -147,50 +125,19 @@ const EditProductPage = () => {
   };
 
   const saveProduct = async () => {
-    const token = localStorage.getItem("token");
-
-    const response = await fetch(
-      `http://localhost:5000/api/admin/products/${id}`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          ...formData,
-          price: parseFloat(formData.price),
-          old_price: formData.old_price ? parseFloat(formData.old_price) : null,
-          quantity: parseInt(formData.quantity) || 0,
-          specifications: formData.specifications
-            ? JSON.parse(formData.specifications)
-            : {},
-        }),
-      },
-    );
-
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error || "Ошибка при сохранении");
-    }
+    await api.put(`/admin/products/${id}`, {
+      ...formData,
+      price: parseFloat(formData.price),
+      old_price: formData.old_price ? parseFloat(formData.old_price) : null,
+      quantity: parseInt(formData.quantity) || 0,
+      specifications: formData.specifications ? JSON.parse(formData.specifications) : {},
+    });
 
     if (files.length > 0) {
       const imageFormData = new FormData();
       files.forEach((file) => imageFormData.append("images", file));
 
-      const imageResponse = await fetch(
-        `http://localhost:5000/api/admin/products/${id}/images`,
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-          body: imageFormData,
-        },
-      );
-
-      const imageData = await imageResponse.json();
-      if (!imageResponse.ok) {
-        throw new Error(imageData.error || "Ошибка при загрузке изображений");
-      }
+      await api.post(`/admin/products/${id}/images`, imageFormData);
 
       setFiles([]);
     }

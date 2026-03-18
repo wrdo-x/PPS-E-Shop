@@ -15,9 +15,9 @@ const useProducts = (params = {}) => {
     const fetchProducts = async () => {
       try {
         setLoading(true);
-        const response = await api.get("/products", { params });
-        setProducts(response.data.products);
-        setPagination(response.data.pagination);
+        const data = await api.getProducts(params);
+        setProducts(data.products || []);
+        setPagination(data.pagination || { page: 1, totalPages: 1, totalItems: 0 });
         setError(null);
       } catch (err) {
         setError(err.message || "Ошибка при загрузке товаров");

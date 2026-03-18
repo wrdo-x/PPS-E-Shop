@@ -13,6 +13,11 @@ router.post("/login", authController.login);
 
 // Защищенные маршруты (требуют авторизации)
 router.get("/profile", authenticateToken, authController.getProfile);
-router.put("/profile", authenticateToken, authController.updateProfile);
+router.put(
+  "/profile",
+  authenticateToken,
+  authController.validateUpdateProfile,
+  authController.updateProfile,
+);
 
 module.exports = router;

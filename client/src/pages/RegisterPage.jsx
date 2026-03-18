@@ -1,7 +1,14 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Layout from "../components/layout/Layout";
+import api from "../services/api";
 import styles from "./AuthPage.module.css";
+import {
+  formatRuPhonePretty,
+  isValidName,
+  isValidRuPhone,
+  normalizeRuPhoneToE164,
+} from "../utils/profileValidation";
 
 const RegisterPage = () => {
   const navigate = useNavigate();
@@ -12,38 +19,93 @@ const RegisterPage = () => {
     last_name: "",
     phone: "",
   });
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    const user = JSON.parse(localStorage.getItem("user") || "{}");
+    navigate(user?.role === "admin" ? "/admin" : "/profile", { replace: true });
+  }, [navigate]);
+
   const handleChange = (e) => {
+    setFieldErrors((prev) => ({ ...prev, [e.target.name]: "" }));
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
     });
   };
 
+  const handlePhoneChange = (e) => {
+    setFieldErrors((prev) => ({ ...prev, phone: "" }));
+    setFormData((prev) => ({
+      ...prev,
+      phone: (() => {
+        const formatted = formatRuPhonePretty(e.target.value);
+        return formatted && formatted.startsWith("+7") ? formatted : "+7";
+      })(),
+    }));
+  };
+
+  const handlePhoneKeyDown = (e) => {
+    if (e.key !== "Backspace") return;
+    const input = e.currentTarget;
+    const value = input.value || "";
+    const start = input.selectionStart ?? 0;
+    const end = input.selectionEnd ?? 0;
+
+    if (start !== end) return;
+    if (end !== value.length) return;
+    if (/\d$/.test(value)) return;
+
+    e.preventDefault();
+
+    const digits = value.replace(/\D/g, ""); // 7XXXXXXXXXX
+    if (!digits || digits.length <= 1) {
+      setFormData((p) => ({ ...p, phone: "+7" }));
+      return;
+    }
+    const nextDigits = digits.slice(0, -1);
+    setFormData((p) => ({
+      ...p,
+      phone: formatRuPhonePretty(`+${nextDigits}`) || "+7",
+    }));
+  };
+
+  const validate = () => {
+    const next = {};
+
+    if (!isValidName(formData.first_name)) {
+      next.first_name = "Имя: только буквы, пробел или дефис";
+    }
+    if (!isValidName(formData.last_name)) {
+      next.last_name = "Фамилия: только буквы, пробел или дефис";
+    }
+
+    if (formData.phone && !isValidRuPhone(formData.phone)) {
+      next.phone = "Телефон: формат +7 (999) 999-99-99";
+    }
+
+    setFieldErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (!validate()) return;
     setLoading(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/auth/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formData),
+      const data = await api.post("/auth/register", {
+        ...formData,
+        first_name: formData.first_name.trim(),
+        last_name: formData.last_name.trim(),
+        phone: formData.phone ? normalizeRuPhoneToE164(formData.phone) : null,
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        if (data.errors) {
-          throw new Error(data.errors[0].msg);
-        }
-        throw new Error(data.error || "Ошибка при регистрации");
-      }
 
       // Сохраняем токен в localStorage
       localStorage.setItem("token", data.token);
@@ -51,7 +113,11 @@ const RegisterPage = () => {
 
       navigate("/profile");
     } catch (err) {
-      setError(err.message);
+      if (err?.payload?.errors && Array.isArray(err.payload.errors)) {
+        setError(err.payload.errors[0]?.msg || err.message);
+      } else {
+        setError(err.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -77,6 +143,9 @@ const RegisterPage = () => {
                 required
                 placeholder="Иван"
               />
+              {fieldErrors.first_name && (
+                <small className={styles.error}>{fieldErrors.first_name}</small>
+              )}
             </div>
 
             <div className={styles.formGroup}>
@@ -90,6 +159,9 @@ const RegisterPage = () => {
                 required
                 placeholder="Петров"
               />
+              {fieldErrors.last_name && (
+                <small className={styles.error}>{fieldErrors.last_name}</small>
+              )}
             </div>
 
             <div className={styles.formGroup}>
@@ -126,9 +198,15 @@ const RegisterPage = () => {
                 id="phone"
                 name="phone"
                 value={formData.phone}
-                onChange={handleChange}
-                placeholder="+7 (999) 123-45-67"
+                onChange={handlePhoneChange}
+                onKeyDown={handlePhoneKeyDown}
+                placeholder="+7 (999) 999-99-99"
+                maxLength={18}
+                inputMode="tel"
               />
+              {fieldErrors.phone && (
+                <small className={styles.error}>{fieldErrors.phone}</small>
+              )}
             </div>
 
             <button

@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:5000";
+import { API_ORIGIN } from "../services/api";
 
 /**
  * Получить полный URL изображения
@@ -7,7 +7,7 @@ const API_URL = "http://localhost:5000";
  */
 export const getImageUrl = (imagePath) => {
   if (!imagePath) {
-    return `${API_URL}/uploads/placeholder.png`;
+    return `${API_ORIGIN}/uploads/placeholder.png`;
   }
 
   // Если уже полный URL
@@ -20,7 +20,7 @@ export const getImageUrl = (imagePath) => {
     ? imagePath
     : `/${imagePath}`;
 
-  return `${API_URL}${normalizedPath}`;
+  return `${API_ORIGIN}${normalizedPath}`;
 };
 
 /**
@@ -31,7 +31,7 @@ export const handleImageError = (e) => {
   // Защита от бесконечного цикла
   if (!e.target.dataset.error) {
     e.target.dataset.error = "true";
-    e.target.src = `${API_URL}/uploads/placeholder.png`;
+    e.target.src = `${API_ORIGIN}/uploads/placeholder.png`;
   } else {
     // Если даже placeholder не грузится - скрываем или показываем заглушку
     e.target.style.display = "none";

@@ -1,12 +1,31 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { FaShoppingCart, FaUser, FaBars, FaTimes } from "react-icons/fa";
+import { useDispatch, useSelector } from "react-redux";
 import SearchBar from "../search/SearchBar";
+import QuantityStepper from "../../features/cart/QuantityStepper";
+import { clearCart } from "../../features/cart/cartSlice";
 import styles from "./Header.module.css";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const cartItemCount = 3; // В будущем будет из Redux
+  const [isMiniCartOpen, setIsMiniCartOpen] = useState(false);
+  const miniCartRef = useRef(null);
+  const dispatch = useDispatch();
+  const cartItemCount = useSelector((state) => state.cart.totalQuantity || 0);
+  const cartItems = useSelector((state) => state.cart.items || []);
+  const cartTotal = useSelector((state) => state.cart.totalAmount || 0);
+
+  useEffect(() => {
+    const onClick = (e) => {
+      if (!isMiniCartOpen) return;
+      if (miniCartRef.current && !miniCartRef.current.contains(e.target)) {
+        setIsMiniCartOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
+  }, [isMiniCartOpen]);
 
   return (
     <header className={styles.header}>
@@ -28,21 +47,90 @@ const Header = () => {
             <Link to="/catalog" className={styles.navLink}>
               Каталог
             </Link>
-            <Link to="/about" className={styles.navLink}>
-              О нас
-            </Link>
-            <Link to="/contacts" className={styles.navLink}>
-              Контакты
-            </Link>
 
             {/* Иконки */}
             <div className={styles.navIcons}>
-              <Link to="/cart" className={styles.cartIcon}>
-                <FaShoppingCart />
-                {cartItemCount > 0 && (
-                  <span className={styles.cartBadge}>{cartItemCount}</span>
+              <div className={styles.cartWrap} ref={miniCartRef}>
+                <button
+                  type="button"
+                  className={styles.cartIcon}
+                  onClick={() => setIsMiniCartOpen((v) => !v)}
+                  aria-label="Корзина"
+                >
+                  <FaShoppingCart />
+                  {cartItemCount > 0 && (
+                    <span className={styles.cartBadge}>{cartItemCount}</span>
+                  )}
+                </button>
+
+                {isMiniCartOpen && (
+                  <div className={styles.miniCart}>
+                    <div className={styles.miniCartTitle}>Корзина</div>
+
+                    {cartItems.length === 0 ? (
+                      <div className={styles.miniCartEmpty}>
+                        Корзина пуста
+                      </div>
+                    ) : (
+                      <>
+                        <div className={styles.miniCartList}>
+                          {cartItems.map((item) => (
+                            <div key={item.id} className={styles.miniCartItem}>
+                              <div>
+                                <div className={styles.miniCartName}>
+                                  {item.name}
+                                </div>
+                                <div className={styles.miniCartMeta}>
+                                  {new Intl.NumberFormat("ru-RU").format(
+                                    item.price || 0,
+                                  )}{" "}
+                                  ₽
+                                </div>
+                              </div>
+                              <QuantityStepper
+                                productId={item.id}
+                                quantity={item.quantity}
+                                maxQuantity={
+                                  typeof item.availableQuantity === "number"
+                                    ? item.availableQuantity
+                                    : undefined
+                                }
+                                size="sm"
+                              />
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className={styles.miniCartFooter}>
+                          <div>
+                            <strong>
+                              {new Intl.NumberFormat("ru-RU").format(cartTotal)}{" "}
+                              ₽
+                            </strong>
+                          </div>
+                          <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              onClick={() => dispatch(clearCart())}
+                              title="Очистить корзину"
+                            >
+                              Очистить
+                            </button>
+                            <Link
+                              to="/checkout"
+                              className="btn btn-primary"
+                              onClick={() => setIsMiniCartOpen(false)}
+                            >
+                              Оформить
+                            </Link>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 )}
-              </Link>
+              </div>
 
               <Link to="/profile" className={styles.userIcon}>
                 <FaUser />

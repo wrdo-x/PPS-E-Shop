@@ -3,7 +3,7 @@ import ProductCard from "./ProductCard";
 import ProductSkeleton from "./ProductSkeleton";
 import styles from "./ProductGrid.module.css";
 
-const ProductGrid = ({ products, loading, error }) => {
+const ProductGrid = ({ products, loading, error, renderActions }) => {
   if (loading) {
     return (
       <div className={styles.grid}>
@@ -39,7 +39,11 @@ const ProductGrid = ({ products, loading, error }) => {
   return (
     <div className={styles.grid}>
       {products.map((product) => (
-        <ProductCard key={product.id} product={product} />
+        <ProductCard
+          key={product.id}
+          product={product}
+          actions={renderActions ? renderActions(product) : null}
+        />
       ))}
     </div>
   );
