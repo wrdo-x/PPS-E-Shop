@@ -1,0 +1,262 @@
+.builder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.hint {
+  color: var(--text-light);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  margin: 0 0 var(--spacing-sm);
+}
+
+.section {
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-md);
+  padding: var(--spacing-md);
+  background: var(--light-gray);
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-md);
+}
+
+.sectionTitleLabel {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sectionTitleLabel span {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.sectionTitleInput {
+  width: 100%;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-sm);
+  font-size: 1rem;
+  background: var(--white);
+}
+
+.sectionTitleInput:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
+
+.removeSectionBtn {
+  padding: var(--spacing-sm) var(--spacing-md);
+  background: transparent;
+  border: 1px solid var(--danger-color);
+  color: var(--danger-color);
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.removeSectionBtn:hover {
+  background: var(--danger-color);
+  color: var(--white);
+}
+
+.rowsHeader {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: var(--spacing-sm);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  padding: 0 4px;
+}
+
+@media (max-width: 640px) {
+  .rowsHeader {
+    display: none;
+  }
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: var(--spacing-sm);
+  align-items: center;
+  margin-bottom: var(--spacing-sm);
+}
+
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.row input {
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-sm);
+  font-size: 0.95rem;
+  background: var(--white);
+}
+
+.row input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+}
+
+.removeRowBtn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--medium-gray);
+  background: var(--white);
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--text-secondary);
+  transition: all var(--transition-fast);
+}
+
+.removeRowBtn:hover {
+  border-color: var(--danger-color);
+  color: var(--danger-color);
+}
+
+.addRowBtn {
+  margin-top: var(--spacing-xs);
+  padding: var(--spacing-sm) var(--spacing-md);
+  background: var(--white);
+  border: 1px dashed var(--primary-color);
+  color: var(--primary-color);
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all var(--transition-fast);
+}
+
+.addRowBtn:hover {
+  background: rgba(52, 152, 219, 0.08);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+  align-items: center;
+}
+
+.addSectionBtn {
+  padding: var(--spacing-sm) var(--spacing-lg);
+  background: var(--primary-color);
+  color: var(--white);
+  border: none;
+  border-radius: var(--border-radius-sm);
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.addSectionBtn:hover {
+  background: var(--primary-dark);
+}
+
+.jsonBtn {
+  padding: var(--spacing-sm) var(--spacing-lg);
+  background: var(--white);
+  color: var(--primary-color);
+  border: 1px solid var(--primary-color);
+  border-radius: var(--border-radius-sm);
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.jsonBtn:hover,
+.jsonBtnActive {
+  background: rgba(52, 152, 219, 0.1);
+}
+
+.jsonPanel {
+  margin-bottom: var(--spacing-md);
+  padding: var(--spacing-md);
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-md);
+  background: var(--white);
+}
+
+.jsonTextarea {
+  width: 100%;
+  min-height: 180px;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-sm);
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.jsonTextarea:focus {
+  outline: none;
+  border-color: var(--primary-color);
+}
+
+.jsonError {
+  color: var(--danger-color);
+  font-size: 0.9rem;
+  margin: var(--spacing-sm) 0 0;
+}
+
+.jsonActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-sm);
+}
+
+.applyJsonBtn {
+  padding: var(--spacing-sm) var(--spacing-md);
+  background: var(--success-color);
+  color: var(--white);
+  border: none;
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.applyJsonBtn:hover {
+  filter: brightness(1.05);
+}
+
+.cancelJsonBtn {
+  padding: var(--spacing-sm) var(--spacing-md);
+  background: var(--light-gray);
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.emptyPlaceholder {
+  padding: var(--spacing-lg);
+  text-align: center;
+  color: var(--text-light);
+  font-style: italic;
+  border: 1px dashed var(--medium-gray);
+  border-radius: var(--border-radius-md);
+}

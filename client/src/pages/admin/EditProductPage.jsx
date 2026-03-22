@@ -6,6 +6,11 @@ import { getImageUrl, handleImageError } from "../../utils/imageHelper";
 import useSubmitProtection from "../../hooks/useSubmitProtection";
 import styles from "./Admin.module.css";
 import api from "../../services/api";
+import SpecificationsBuilder from "../../components/admin/SpecificationsBuilder";
+import {
+  parseSpecificationsToSections,
+  sectionsToSpecificationsObject,
+} from "../../utils/productSpecifications";
 
 const EditProductPage = () => {
   const { id } = useParams();
@@ -17,6 +22,7 @@ const EditProductPage = () => {
   const [brands, setBrands] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
   const [files, setFiles] = useState([]);
+  const [specSections, setSpecSections] = useState([]);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -27,7 +33,6 @@ const EditProductPage = () => {
     quantity: "",
     category_id: "",
     brand_id: "",
-    specifications: "{}",
   });
 
   const fetchProduct = useCallback(async () => {
@@ -43,8 +48,9 @@ const EditProductPage = () => {
         quantity: data.quantity || "",
         category_id: data.category_id || "",
         brand_id: data.brand_id || "",
-        specifications: JSON.stringify(data.specifications, null, 2) || "{}",
       });
+
+      setSpecSections(parseSpecificationsToSections(data.specifications));
 
       setExistingImages(data.images || []);
     } catch (err) {
@@ -130,7 +136,7 @@ const EditProductPage = () => {
       price: parseFloat(formData.price),
       old_price: formData.old_price ? parseFloat(formData.old_price) : null,
       quantity: parseInt(formData.quantity) || 0,
-      specifications: formData.specifications ? JSON.parse(formData.specifications) : {},
+      specifications: sectionsToSpecificationsObject(specSections),
     });
 
     if (files.length > 0) {
@@ -300,17 +306,12 @@ const EditProductPage = () => {
                 </select>
               </div>
 
-              <h3 className={styles.sectionTitle}>Характеристики (JSON)</h3>
+              <h3 className={styles.sectionTitle}>Характеристики</h3>
               <div className={styles.formGroup}>
-                <textarea
-                  id="specifications"
-                  name="specifications"
-                  value={formData.specifications}
-                  onChange={handleChange}
-                  rows="12"
-                  className={styles.jsonEditor}
+                <SpecificationsBuilder
+                  sections={specSections}
+                  onChange={setSpecSections}
                 />
-                <small>Введите валидный JSON объект</small>
               </div>
             </div>
           </div>

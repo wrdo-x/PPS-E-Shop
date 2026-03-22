@@ -3,7 +3,7 @@ import { useSelector } from "react-redux";
 import AddToCartButton from "./AddToCartButton";
 import QuantityStepper from "./QuantityStepper";
 
-const ProductCartActions = ({ product }) => {
+const ProductCartActions = ({ product, addToCartLabel }) => {
   const items = useSelector((s) => s.cart.items);
 
   const qty = useMemo(() => {
@@ -25,7 +25,12 @@ const ProductCartActions = ({ product }) => {
     );
   }
 
-  return <AddToCartButton product={product} />;
+  return (
+    <AddToCartButton
+      product={product}
+      label={addToCartLabel}
+    />
+  );
 };
 
 export default ProductCartActions;

@@ -109,12 +109,14 @@ const getProductById = async (req, res) => {
       SELECT 
         p.*,
         c.name as category_name,
+        b.name as brand_name,
         COALESCE(
           (SELECT json_agg(image_url) FROM product_images WHERE product_id = p.id),
           '[]'::json
         ) as images
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
+      LEFT JOIN brands b ON p.brand_id = b.id
       WHERE p.id = $1 AND p.is_active = true
     `;
 

@@ -142,6 +142,12 @@ const AdminDashboard = () => {
           </button>
           <button
             className={styles.actionButton}
+            onClick={() => navigate("/admin/categories")}
+          >
+            Категории и бренды
+          </button>
+          <button
+            className={styles.actionButton}
             onClick={() => navigate("/admin/orders")}
           >
             Управление заказами

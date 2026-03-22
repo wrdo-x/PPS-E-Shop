@@ -2,7 +2,8 @@ import React from "react";
 import { useDispatch } from "react-redux";
 import { addToCart } from "./cartSlice";
 
-const AddToCartButton = ({ product, className = "" }) => {
+const AddToCartButton = ({ product, className = "", label }) => {
+  const labelText = label ?? "В корзину";
   const dispatch = useDispatch();
 
   const add = () => {
@@ -31,7 +32,7 @@ const AddToCartButton = ({ product, className = "" }) => {
           : undefined
       }
     >
-      В корзину
+      {labelText}
     </button>
   );
 };

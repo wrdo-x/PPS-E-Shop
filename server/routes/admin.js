@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const adminController = require("../controllers/adminController");
+const catalogAdminController = require("../controllers/catalogAdminController");
 const productController = require("../controllers/productController");
 const { authenticateToken, authorizeAdmin } = require("../middleware/auth");
 const upload = require("../middleware/upload");
@@ -10,6 +11,18 @@ router.use(authenticateToken, authorizeAdmin);
 
 // Статистика
 router.get("/stats", adminController.getStats);
+
+// Категории и бренды (каталог) — сначала точные пути, затем :id
+router.post(
+  "/categories/import-json",
+  catalogAdminController.importCategoriesJson,
+);
+router.post("/categories", catalogAdminController.createCategory);
+router.delete("/categories/:id", catalogAdminController.deleteCategory);
+
+router.post("/brands/import-json", catalogAdminController.importBrandsJson);
+router.post("/brands", catalogAdminController.createBrand);
+router.delete("/brands/:id", catalogAdminController.deleteBrand);
 
 // Управление товарами
 router.post("/products", adminController.createProduct);

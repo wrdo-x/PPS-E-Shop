@@ -5,6 +5,8 @@ import Layout from "../../components/layout/Layout";
 import useSubmitProtection from "../../hooks/useSubmitProtection";
 import api from "../../services/api";
 import styles from "./Admin.module.css";
+import SpecificationsBuilder from "../../components/admin/SpecificationsBuilder";
+import { sectionsToSpecificationsObject } from "../../utils/productSpecifications";
 
 const AddProductPage = () => {
   const navigate = useNavigate();
@@ -12,6 +14,7 @@ const AddProductPage = () => {
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
   const [files, setFiles] = useState([]);
+  const [specSections, setSpecSections] = useState([]);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -22,8 +25,6 @@ const AddProductPage = () => {
     quantity: "",
     category_id: "",
     brand_id: "",
-    specifications:
-      '{\n  "cores": "",\n  "threads": "",\n  "base_clock": "",\n  "boost_clock": "",\n  "cache": ""\n}',
   });
 
   useEffect(() => {
@@ -89,9 +90,7 @@ const AddProductPage = () => {
         price: parseFloat(formData.price),
         old_price: formData.old_price ? parseFloat(formData.old_price) : null,
         quantity: parseInt(formData.quantity) || 0,
-        specifications: formData.specifications
-          ? JSON.parse(formData.specifications)
-          : {},
+        specifications: sectionsToSpecificationsObject(specSections),
     });
 
     if (files.length > 0) {
@@ -297,19 +296,12 @@ const AddProductPage = () => {
                 </select>
               </div>
 
-              <h3 className={styles.sectionTitle}>Характеристики (JSON)</h3>
+              <h3 className={styles.sectionTitle}>Характеристики</h3>
               <div className={styles.formGroup}>
-                <textarea
-                  id="specifications"
-                  name="specifications"
-                  value={formData.specifications}
-                  onChange={handleChange}
-                  rows="12"
-                  className={styles.jsonEditor}
+                <SpecificationsBuilder
+                  sections={specSections}
+                  onChange={setSpecSections}
                 />
-                <small className={styles.inputHint}>
-                  Введите валидный JSON объект
-                </small>
               </div>
             </div>
           </div>
