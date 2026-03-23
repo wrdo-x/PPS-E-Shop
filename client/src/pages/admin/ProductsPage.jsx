@@ -42,7 +42,7 @@ const ProductsPage = () => {
         : `/admin/products/${productId}`;
     await api.delete(endpoint);
 
-    setSuccess(`✅ Товар удален`);
+    setSuccess(`Товар удален`);
     await fetchProducts();
     setDialogOpen(false);
     setTimeout(() => setSuccess(""), 3000);
@@ -354,9 +354,6 @@ const ProductsPage = () => {
                     </td>
                     <td className={styles.productNameCell}>
                       {product.name}
-                      {product.name.toLowerCase().includes("ryzen") && (
-                        <span className={styles.highlight}>🔥</span>
-                      )}
                     </td>
                     <td>{product.category_name || "—"}</td>
                     <td>{product.brand_name || "—"}</td>
@@ -389,53 +386,55 @@ const ProductsPage = () => {
                       </span>
                     </td>
                     <td className={styles.actionsCell}>
-                      <button
-                        className={styles.editButton}
-                        onClick={() =>
-                          navigate(`/admin/products/edit/${product.id}`)
-                        }
-                        title="Редактировать"
-                      >
-                        ✏️
-                      </button>
+                      <div className={styles.actionsRow}>
+                        <button
+                          className={styles.editButton}
+                          onClick={() =>
+                            navigate(`/admin/products/edit/${product.id}`)
+                          }
+                          title="Редактировать"
+                        >
+                          🖊️
+                        </button>
 
-                      {product.is_active ? (
-                        <>
-                          <button
-                            className={styles.deleteButton}
-                            onClick={() => handleDeleteClick(product, "soft")}
-                          >
-                            🗑️
-                          </button>
-                          <button
-                            className={styles.hardDeleteButton}
-                            onClick={() => handleDeleteClick(product, "hard")}
-                            disabled={isSubmitting}
-                            title="Полностью удалить"
-                          >
-                            ⚠️
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            className={styles.restoreButton}
-                            onClick={() => handleRestore(product.id)}
-                            disabled={isSubmitting}
-                            title="Восстановить"
-                          >
-                            🔄
-                          </button>
-                          <button
-                            className={styles.hardDeleteButton}
-                            onClick={() => handleDeleteClick(product, "hard")}
-                            disabled={isSubmitting}
-                            title="Удалить навсегда"
-                          >
-                            ⚠️
-                          </button>
-                        </>
-                      )}
+                        {product.is_active ? (
+                          <>
+                            <button
+                              className={styles.deleteButton}
+                              onClick={() => handleDeleteClick(product, "soft")}
+                            >
+                              ❄️
+                            </button>
+                            <button
+                              className={styles.hardDeleteButton}
+                              onClick={() => handleDeleteClick(product, "hard")}
+                              disabled={isSubmitting}
+                              title="Полностью удалить"
+                            >
+                              🗑️
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              className={styles.restoreButton}
+                              onClick={() => handleRestore(product.id)}
+                              disabled={isSubmitting}
+                              title="Восстановить"
+                            >
+                              ↩️
+                            </button>
+                            <button
+                              className={styles.hardDeleteButton}
+                              onClick={() => handleDeleteClick(product, "hard")}
+                              disabled={isSubmitting}
+                              title="Удалить навсегда"
+                            >
+                              🗑️
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))

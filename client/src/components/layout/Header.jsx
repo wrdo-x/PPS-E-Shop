@@ -108,7 +108,7 @@ const Header = () => {
                               ₽
                             </strong>
                           </div>
-                          <div style={{ display: "flex", gap: 8 }}>
+                          <div className={styles.miniCartActions}>
                             <button
                               type="button"
                               className="btn btn-outline"
@@ -118,11 +118,11 @@ const Header = () => {
                               Очистить
                             </button>
                             <Link
-                              to="/checkout"
+                              to="/cart"
                               className="btn btn-primary"
                               onClick={() => setIsMiniCartOpen(false)}
                             >
-                              Оформить
+                              Оформить заказ
                             </Link>
                           </div>
                         </div>

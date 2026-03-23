@@ -72,29 +72,6 @@ const HomePage = () => {
             renderActions={(p) => <ProductCartActions product={p} />}
           />
         </section>
-
-        <section className={styles.benefits}>
-          <div className={styles.benefit}>
-            <span className={styles.benefitIcon}>🚚</span>
-            <h3>Бесплатная доставка</h3>
-            <p>При заказе от 5000 ₽</p>
-          </div>
-          <div className={styles.benefit}>
-            <span className={styles.benefitIcon}>💳</span>
-            <h3>Удобная оплата</h3>
-            <p>Картой, наличными, онлайн</p>
-          </div>
-          <div className={styles.benefit}>
-            <span className={styles.benefitIcon}>🔄</span>
-            <h3>Легкий возврат</h3>
-            <p>14 дней на возврат</p>
-          </div>
-          <div className={styles.benefit}>
-            <span className={styles.benefitIcon}>🔧</span>
-            <h3>Гарантия</h3>
-            <p>Официальная гарантия 1 год</p>
-          </div>
-        </section>
       </div>
     </Layout>
   );

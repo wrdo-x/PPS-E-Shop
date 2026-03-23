@@ -114,6 +114,15 @@ const SpecificationsBuilder = ({ sections, onChange }) => {
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
             spellCheck={false}
+            placeholder='{
+                          "Заголовок блока": {
+                            "Характеристика": "Описание / значение",
+                            "Характеристика 2": "Описание / значение",
+                            },
+                          "Заголовок блока 2": {
+                             Характеристика: "Описание / значение", 
+                             Характеристика 2: "Описание / значение"},
+                          }'
           />
           {jsonError && <p className={styles.jsonError}>{jsonError}</p>}
           <div className={styles.jsonActions}>

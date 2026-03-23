@@ -14,6 +14,7 @@ const AddProductPage = () => {
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
   const [files, setFiles] = useState([]);
+  const [selectedMainIndex, setSelectedMainIndex] = useState(null);
   const [specSections, setSpecSections] = useState([]);
 
   const [formData, setFormData] = useState({
@@ -51,7 +52,13 @@ const AddProductPage = () => {
   };
 
   const onDrop = (acceptedFiles) => {
-    setFiles((prev) => [...prev, ...acceptedFiles]);
+    setFiles((prev) => {
+      const next = [...prev, ...acceptedFiles];
+      if (selectedMainIndex === null && next.length > 0) {
+        setSelectedMainIndex(0);
+      }
+      return next;
+    });
   };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -62,7 +69,16 @@ const AddProductPage = () => {
   });
 
   const removeFile = (index) => {
-    setFiles((prev) => prev.filter((_, i) => i !== index));
+    setFiles((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      setSelectedMainIndex((current) => {
+        if (current === null) return next.length > 0 ? 0 : null;
+        if (current === index) return next.length > 0 ? 0 : null;
+        if (current > index) return current - 1;
+        return current;
+      });
+      return next;
+    });
   };
 
   const handleChange = (e) => {
@@ -97,14 +113,22 @@ const AddProductPage = () => {
       const imageFormData = new FormData();
       files.forEach((file) => imageFormData.append("images", file));
 
-      await api.post(`/admin/products/${data.id}/images`, imageFormData);
+      const uploadResult = await api.post(`/admin/products/${data.id}/images`, imageFormData);
+      const uploadedImages = uploadResult.images || [];
+      const mainImageId =
+        selectedMainIndex !== null
+          ? uploadedImages[selectedMainIndex]?.id
+          : uploadedImages[0]?.id;
+
+      if (mainImageId) {
+        await api.put(`/admin/products/images/${mainImageId}/set-main`);
+      }
     }
 
     setSuccess("✅ Товар успешно создан!");
     setTimeout(() => navigate("/admin/products"), 2000);
   };
 
-  // Используем хук с переименованием error
   const {
     isSubmitting,
     error: submitError,
@@ -116,7 +140,6 @@ const AddProductPage = () => {
     execute();
   };
 
-  // Функция для генерации slug вручную
   const generateSlug = () => {
     const slug = formData.name
       .toLowerCase()
@@ -143,7 +166,6 @@ const AddProductPage = () => {
 
         <form onSubmit={onSubmit} className={styles.productForm}>
           <div className={styles.formGrid}>
-            {/* Левая колонка */}
             <div className={styles.formColumn}>
               <h3 className={styles.sectionTitle}>Основная информация</h3>
 
@@ -254,6 +276,76 @@ const AddProductPage = () => {
                   max="99999"
                 />
               </div>
+
+              <div className={styles.uploadSection}>
+                <h3 className={styles.sectionTitle}>Изображения товара</h3>
+                <div
+                  {...getRootProps()}
+                  className={`${styles.dropzone} ${isDragActive ? styles.dragActive : ""}`}
+                >
+                  <input {...getInputProps()} />
+                  <div className={styles.dropzoneContent}>
+                    <span className={styles.dropzoneIcon}>📸</span>
+                    {isDragActive ? (
+                      <p>Отпустите файлы для загрузки...</p>
+                    ) : (
+                      <>
+                        <p className={styles.dropzoneText}>
+                          Перетащите изображения сюда или кликните для выбора
+                        </p>
+                        <p className={styles.dropzoneHint}>
+                          JPG, PNG, GIF, WebP (макс. 5MB)
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {files.length > 0 && (
+                  <div className={styles.imagePreviewGrid}>
+                    {files.map((file, index) => {
+                      const isMain = selectedMainIndex === index;
+                      return (
+                        <div
+                          key={index}
+                          className={`${styles.imagePreviewItem} ${isMain ? styles.mainImageItem : ""}`}
+                        >
+                          <img
+                            src={URL.createObjectURL(file)}
+                            alt={`preview-${index}`}
+                            className={styles.imagePreview}
+                          />
+                          {isMain && (
+                            <span className={styles.mainBadge}>Главное</span>
+                          )}
+                          <div className={styles.imageActions}>
+                            <button
+                              type="button"
+                              className={styles.setMainBtn}
+                              onClick={() => setSelectedMainIndex(index)}
+                              disabled={isMain}
+                            >
+                              {isMain ? "Главное" : "Сделать главным"}
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.deleteImageBtn}
+                              onClick={() => removeFile(index)}
+                            >
+                              Удалить
+                            </button>
+                          </div>
+                          <div className={styles.imageFileName}>
+                            {file.name.length > 20
+                              ? file.name.substring(0, 20) + "..."
+                              : file.name}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Правая колонка */}
@@ -304,59 +396,6 @@ const AddProductPage = () => {
                 />
               </div>
             </div>
-          </div>
-
-          {/* Загрузка изображений */}
-          <div className={styles.fullWidthSection}>
-            <h3 className={styles.sectionTitle}>Изображения товара</h3>
-
-            <div
-              {...getRootProps()}
-              className={`${styles.dropzone} ${isDragActive ? styles.dragActive : ""}`}
-            >
-              <input {...getInputProps()} />
-              <div className={styles.dropzoneContent}>
-                <span className={styles.dropzoneIcon}>📸</span>
-                {isDragActive ? (
-                  <p>Отпустите файлы для загрузки...</p>
-                ) : (
-                  <>
-                    <p className={styles.dropzoneText}>
-                      Перетащите изображения сюда или кликните для выбора
-                    </p>
-                    <p className={styles.dropzoneHint}>
-                      JPG, PNG, GIF, WebP (макс. 5MB)
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {files.length > 0 && (
-              <div className={styles.imagePreviewGrid}>
-                {files.map((file, index) => (
-                  <div key={index} className={styles.imagePreviewItem}>
-                    <img
-                      src={URL.createObjectURL(file)}
-                      alt={`preview-${index}`}
-                      className={styles.imagePreview}
-                    />
-                    <button
-                      type="button"
-                      className={styles.removeImageBtn}
-                      onClick={() => removeFile(index)}
-                    >
-                      ×
-                    </button>
-                    <div className={styles.imageFileName}>
-                      {file.name.length > 20
-                        ? file.name.substring(0, 20) + "..."
-                        : file.name}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* Кнопки */}

@@ -411,6 +411,10 @@
 .highlight {
   margin-left: 4px;
   font-size: 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  vertical-align: middle;
 }
 
 /* Цена со старой ценой */
@@ -490,4 +494,340 @@
   margin-bottom: 20px;
   border: 1px solid #f5c6cb;
   font-weight: 500;
+}
+
+/* =========================
+   Управление товарами (table/actions)
+   ========================= */
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-md);
+  flex-wrap: wrap;
+  margin-bottom: var(--spacing-lg);
+}
+
+.addButton {
+  background-color: var(--primary-color);
+  color: var(--white);
+  border: none;
+  border-radius: var(--border-radius-sm);
+  padding: var(--spacing-md) var(--spacing-xl);
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.addButton:hover:not(:disabled) {
+  background-color: var(--primary-dark);
+  transform: translateY(-2px);
+}
+
+.addButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tableWrapper {
+  overflow-x: auto;
+  margin-top: var(--spacing-lg);
+}
+
+.inactiveRow {
+  opacity: 0.85;
+}
+
+.productNameCell {
+  max-width: 280px;
+  font-weight: 500;
+}
+
+.inStock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(39, 174, 96, 0.35);
+  background: rgba(39, 174, 96, 0.12);
+  color: var(--success-color);
+  font-weight: 600;
+}
+
+.outOfStock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(231, 76, 60, 0.35);
+  background: rgba(231, 76, 60, 0.12);
+  color: var(--danger-color);
+  font-weight: 600;
+}
+
+.active {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(39, 174, 96, 0.35);
+  background: rgba(39, 174, 96, 0.12);
+  color: var(--success-color);
+  font-weight: 600;
+}
+
+.inactive {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--medium-gray);
+  background: var(--light-gray);
+  color: var(--text-light);
+  font-weight: 600;
+}
+
+.actionsCell {
+  width: 170px;
+  text-align: right;
+  vertical-align: middle;
+}
+
+.actionsRow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+  justify-content: flex-end;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.editButton,
+.deleteButton,
+.hardDeleteButton,
+.restoreButton {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--border-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1px solid var(--medium-gray);
+  background: var(--white);
+  transition: all var(--transition-fast);
+  font-size: 1.05rem;
+}
+
+.editButton:hover,
+.deleteButton:hover,
+.hardDeleteButton:hover,
+.restoreButton:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.editButton:focus-visible,
+.deleteButton:focus-visible,
+.hardDeleteButton:focus-visible,
+.restoreButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.25);
+  border-color: var(--primary-color);
+}
+
+.editButton:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  background: rgba(52, 152, 219, 0.06);
+}
+
+.deleteButton {
+  border-color: rgba(243, 156, 18, 0.45);
+  background: rgba(243, 156, 18, 0.08);
+  color: var(--warning-color);
+}
+
+.deleteButton:hover:not(:disabled) {
+  background: rgba(243, 156, 18, 0.14);
+  border-color: rgba(243, 156, 18, 0.6);
+}
+
+.restoreButton {
+  border-color: rgba(52, 152, 219, 0.5);
+  background: rgba(52, 152, 219, 0.08);
+  color: var(--primary-color);
+}
+
+.restoreButton:hover:not(:disabled) {
+  background: rgba(52, 152, 219, 0.14);
+  border-color: rgba(52, 152, 219, 0.7);
+}
+
+.hardDeleteButton {
+  border-color: rgba(231, 76, 60, 0.45);
+  background: rgba(231, 76, 60, 0.08);
+  color: var(--danger-color);
+}
+
+.hardDeleteButton:hover:not(:disabled) {
+  background: rgba(231, 76, 60, 0.14);
+  border-color: rgba(231, 76, 60, 0.65);
+}
+
+.hardDeleteButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* =========================
+   EditProductPage: images/dropzone UX
+   ========================= */
+
+.dropzone {
+  width: 100%;
+  max-width: 560px;
+  border: 2px dashed rgba(52, 152, 219, 0.45);
+  background: linear-gradient(
+    180deg,
+    rgba(52, 152, 219, 0.06) 0%,
+    rgba(52, 152, 219, 0.02) 100%
+  );
+  border-radius: var(--border-radius-md);
+  padding: 18px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.dropzone:hover {
+  border-color: rgba(52, 152, 219, 0.7);
+  background: rgba(52, 152, 219, 0.08);
+}
+
+.dragActive {
+  border-color: var(--primary-color);
+  background: rgba(52, 152, 219, 0.12);
+  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+}
+
+.dropzoneContent {
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.dropzoneIcon {
+  font-size: 1.8rem;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.dropzoneText {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dropzoneHint {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: var(--text-light);
+}
+
+.imageGrid,
+.imagePreviewGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-md);
+}
+
+@media (max-width: 600px) {
+  .imageGrid,
+  .imagePreviewGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.imagePreviewItem {
+  position: relative;
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-md);
+  background: var(--white);
+  overflow: hidden;
+  padding: 8px;
+}
+
+.imagePreview {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--border-radius-sm);
+}
+
+.mainImageItem {
+  border: 3px solid var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.18);
+}
+
+.mainBadge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: var(--primary-color);
+  color: var(--white);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 10px;
+}
+
+.imageActions {
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.setMainBtn,
+.deleteImageBtn {
+  flex: 1;
+  min-height: 34px;
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--medium-gray);
+  background: var(--white);
+  cursor: pointer;
+  font-size: 0.86rem;
+  padding: 6px 8px;
+  transition: all var(--transition-fast);
+}
+
+.setMainBtn {
+  border-color: rgba(52, 152, 219, 0.55);
+  color: var(--primary-color);
+  background: rgba(52, 152, 219, 0.08);
+}
+
+.setMainBtn:hover {
+  background: rgba(52, 152, 219, 0.16);
+  border-color: rgba(52, 152, 219, 0.8);
+}
+
+.deleteImageBtn {
+  border-color: rgba(231, 76, 60, 0.5);
+  color: var(--danger-color);
+  background: rgba(231, 76, 60, 0.08);
+}
+
+.deleteImageBtn:hover {
+  background: rgba(231, 76, 60, 0.16);
+  border-color: rgba(231, 76, 60, 0.75);
+}
+
+.uploadSection {
+  margin-top: var(--spacing-sm);
 }

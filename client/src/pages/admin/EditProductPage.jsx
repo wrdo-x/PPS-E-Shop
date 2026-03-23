@@ -22,6 +22,7 @@ const EditProductPage = () => {
   const [brands, setBrands] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
   const [files, setFiles] = useState([]);
+  const [selectedMain, setSelectedMain] = useState(null);
   const [specSections, setSpecSections] = useState([]);
 
   const [formData, setFormData] = useState({
@@ -52,7 +53,12 @@ const EditProductPage = () => {
 
       setSpecSections(parseSpecificationsToSections(data.specifications));
 
-      setExistingImages(data.images || []);
+      const imgs = data.images || [];
+      setExistingImages(imgs);
+      const currentMain = imgs.find((img) => img.is_main);
+      setSelectedMain(
+        currentMain ? { type: "existing", id: currentMain.id } : null,
+      );
     } catch (err) {
       setError("Ошибка загрузки товара");
     } finally {
@@ -85,7 +91,13 @@ const EditProductPage = () => {
   };
 
   const onDrop = (acceptedFiles) => {
-    setFiles((prev) => [...prev, ...acceptedFiles]);
+    setFiles((prev) => {
+      const next = [...prev, ...acceptedFiles];
+      if (!selectedMain && next.length > 0) {
+        setSelectedMain({ type: "new", index: 0 });
+      }
+      return next;
+    });
   };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -96,7 +108,20 @@ const EditProductPage = () => {
   });
 
   const removeFile = (index) => {
-    setFiles((prev) => prev.filter((_, i) => i !== index));
+    setFiles((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      setSelectedMain((current) => {
+        if (!current) return next.length > 0 ? { type: "new", index: 0 } : null;
+        if (current.type !== "new") return current;
+        if (current.index === index) {
+          if (existingImages.length > 0) return current;
+          return next.length > 0 ? { type: "new", index: 0 } : null;
+        }
+        if (current.index > index) return { type: "new", index: current.index - 1 };
+        return current;
+      });
+      return next;
+    });
   };
 
   const removeExistingImage = async (imageId) => {
@@ -104,25 +129,29 @@ const EditProductPage = () => {
 
     try {
       await api.delete(`/admin/products/images/${imageId}`);
-      setExistingImages((prev) => prev.filter((img) => img.id !== imageId));
+      setExistingImages((prev) => {
+        const next = prev.filter((img) => img.id !== imageId);
+        setSelectedMain((current) => {
+          if (!current) return next.length > 0 ? { type: "existing", id: next[0].id } : null;
+          if (current.type === "existing" && current.id === imageId) {
+            if (next.length > 0) return { type: "existing", id: next[0].id };
+            return files.length > 0 ? { type: "new", index: 0 } : null;
+          }
+          return current;
+        });
+        return next;
+      });
     } catch (err) {
       setError("Ошибка при удалении");
     }
   };
 
-  const setMainImage = async (imageId) => {
-    try {
-      await api.put(`/admin/products/images/${imageId}/set-main`);
+  const selectExistingAsMain = (imageId) => {
+    setSelectedMain({ type: "existing", id: imageId });
+  };
 
-      setExistingImages((prev) =>
-        prev.map((img) => ({
-          ...img,
-          is_main: img.id === imageId,
-        })),
-      );
-    } catch (err) {
-      setError("Ошибка при установке главного изображения");
-    }
+  const selectNewAsMain = (index) => {
+    setSelectedMain({ type: "new", index });
   };
 
   const handleChange = (e) => {
@@ -139,13 +168,36 @@ const EditProductPage = () => {
       specifications: sectionsToSpecificationsObject(specSections),
     });
 
+    let uploadedImages = [];
     if (files.length > 0) {
       const imageFormData = new FormData();
       files.forEach((file) => imageFormData.append("images", file));
 
-      await api.post(`/admin/products/${id}/images`, imageFormData);
+      const uploadResult = await api.post(`/admin/products/${id}/images`, imageFormData);
+      uploadedImages = uploadResult.images || [];
 
       setFiles([]);
+    }
+
+    let finalMainId = null;
+
+    if (selectedMain?.type === "existing") {
+      if (existingImages.some((img) => img.id === selectedMain.id)) {
+        finalMainId = selectedMain.id;
+      }
+    } else if (selectedMain?.type === "new") {
+      finalMainId = uploadedImages[selectedMain.index]?.id || null;
+    }
+
+    if (!finalMainId) {
+      finalMainId =
+        existingImages.find((img) => img.is_main)?.id ||
+        uploadedImages[0]?.id ||
+        null;
+    }
+
+    if (finalMainId) {
+      await api.put(`/admin/products/images/${finalMainId}/set-main`);
     }
 
     setSuccess("✅ Товар обновлен");
@@ -264,6 +316,121 @@ const EditProductPage = () => {
                   maxLength="10"
                 />
               </div>
+
+              <div className={styles.uploadSection}>
+                <h3 className={styles.sectionTitle}>Изображения</h3>
+                <div
+                  {...getRootProps()}
+                  className={`${styles.dropzone} ${isDragActive ? styles.dragActive : ""}`}
+                >
+                  <input {...getInputProps()} />
+                  <div className={styles.dropzoneContent}>
+                    <span className={styles.dropzoneIcon}>📸</span>
+                    {isDragActive ? (
+                      <p>Отпустите файлы для загрузки...</p>
+                    ) : (
+                      <>
+                        <p className={styles.dropzoneText}>
+                          Перетащите изображения сюда или кликните для выбора
+                        </p>
+                        <p className={styles.dropzoneHint}>
+                          JPG, PNG, GIF, WebP (макс. 5MB)
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {files.length > 0 && (
+                  <div className={styles.imagePreviewGrid}>
+                    {files.map((file, index) => {
+                      const isMainSelected =
+                        selectedMain?.type === "new" &&
+                        selectedMain.index === index;
+                      return (
+                        <div
+                          key={index}
+                          className={`${styles.imagePreviewItem} ${isMainSelected ? styles.mainImageItem : ""}`}
+                        >
+                          <img
+                            src={URL.createObjectURL(file)}
+                            alt={`preview-${index}`}
+                            className={styles.imagePreview}
+                          />
+                          {isMainSelected && (
+                            <span className={styles.mainBadge}>Главное</span>
+                          )}
+                          <div className={styles.imageActions}>
+                            <button
+                              type="button"
+                              className={styles.setMainBtn}
+                              onClick={() => selectNewAsMain(index)}
+                              disabled={isMainSelected}
+                            >
+                              {isMainSelected ? "Главное" : "Сделать главным"}
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.deleteImageBtn}
+                              onClick={() => removeFile(index)}
+                            >
+                              Удалить
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {existingImages.length > 0 && (
+                  <div className={styles.uploadSection}>
+                    <h3 className={styles.sectionTitle}>Существующие изображения</h3>
+                    <div className={styles.imageGrid}>
+                      {existingImages.map((image) => {
+                        const isMainSelected =
+                          selectedMain?.type === "existing" &&
+                          selectedMain.id === image.id;
+                        return (
+                        <div
+                          key={image.id}
+                          className={`${styles.imagePreviewItem} ${isMainSelected ? styles.mainImageItem : ""}`}
+                        >
+                          <img
+                            src={getImageUrl(image.image_url)}
+                            alt=""
+                            className={styles.imagePreview}
+                            onError={handleImageError}
+                          />
+                          {isMainSelected && (
+                            <span className={styles.mainBadge}>Главное</span>
+                          )}
+                          <div className={styles.imageActions}>
+                            <button
+                              type="button"
+                              className={styles.setMainBtn}
+                              onClick={() => selectExistingAsMain(image.id)}
+                              title="Сделать главным"
+                              disabled={isMainSelected}
+                            >
+                              {isMainSelected ? "Главное" : "Сделать главным"}
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.deleteImageBtn}
+                              onClick={() => removeExistingImage(image.id)}
+                              title="Удалить изображение"
+                            >
+                              Удалить
+                            </button>
+                          </div>
+                        </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Правая колонка */}
@@ -314,94 +481,6 @@ const EditProductPage = () => {
                 />
               </div>
             </div>
-          </div>
-
-          {/* Существующие изображения */}
-          {existingImages.length > 0 && (
-            <div className={styles.fullWidthSection}>
-              <h3 className={styles.sectionTitle}>Существующие изображения</h3>
-              <div className={styles.imageGrid}>
-                {existingImages.map((image) => (
-                  <div key={image.id} className={styles.imagePreviewItem}>
-                    <img
-                      src={getImageUrl(image.image_url)}
-                      alt=""
-                      className={styles.imagePreview}
-                      onError={handleImageError}
-                    />
-                    {image.is_main && (
-                      <span className={styles.mainBadge}>Главное</span>
-                    )}
-                    <div className={styles.imageActions}>
-                      {!image.is_main && (
-                        <button
-                          type="button"
-                          className={styles.setMainBtn}
-                          onClick={() => setMainImage(image.id)}
-                        >
-                          ⭐
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className={styles.deleteImageBtn}
-                        onClick={() => removeExistingImage(image.id)}
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Загрузка новых изображений */}
-          <div className={styles.fullWidthSection}>
-            <h3 className={styles.sectionTitle}>Добавить новые изображения</h3>
-
-            <div
-              {...getRootProps()}
-              className={`${styles.dropzone} ${isDragActive ? styles.dragActive : ""}`}
-            >
-              <input {...getInputProps()} />
-              <div className={styles.dropzoneContent}>
-                <span className={styles.dropzoneIcon}>📸</span>
-                {isDragActive ? (
-                  <p>Отпустите файлы для загрузки...</p>
-                ) : (
-                  <>
-                    <p className={styles.dropzoneText}>
-                      Перетащите изображения сюда или кликните для выбора
-                    </p>
-                    <p className={styles.dropzoneHint}>
-                      JPG, PNG, GIF, WebP (макс. 5MB)
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {files.length > 0 && (
-              <div className={styles.imagePreviewGrid}>
-                {files.map((file, index) => (
-                  <div key={index} className={styles.imagePreviewItem}>
-                    <img
-                      src={URL.createObjectURL(file)}
-                      alt={`preview-${index}`}
-                      className={styles.imagePreview}
-                    />
-                    <button
-                      type="button"
-                      className={styles.removeImageBtn}
-                      onClick={() => removeFile(index)}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
 
           <div className={styles.formActions}>

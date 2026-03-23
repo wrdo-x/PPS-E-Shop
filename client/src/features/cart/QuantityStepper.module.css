@@ -1,0 +1,54 @@
+.wrap {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.btn {
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.input {
+  width: 52px;
+  min-width: 44px;
+  padding: 4px 6px;
+  text-align: center;
+  font-weight: 600;
+  font-size: inherit;
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-sm);
+  background: var(--white);
+  color: var(--text-primary);
+  appearance: textfield;
+  -webkit-appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.input::-webkit-outer-spin-button,
+.input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
+
+.inputSm {
+  width: 44px;
+  min-width: 40px;
+  padding: 4px 4px;
+  font-size: 0.9rem;
+}
+
+.inputMd {
+  width: 56px;
+  min-width: 48px;
+  padding: 6px 8px;
+  font-size: 1rem;
+}

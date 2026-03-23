@@ -75,7 +75,7 @@
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  width: 360px;
+  width: 400px;
   max-width: calc(100vw - 40px);
   background: var(--white);
   border: 1px solid var(--medium-gray);
@@ -104,10 +104,11 @@
 }
 
 .miniCartItem {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   align-items: center;
+  justify-content: space-between;
   border: 1px solid var(--medium-gray);
   border-radius: 10px;
   padding: 10px;
@@ -128,12 +129,51 @@
 .miniCartFooter {
   margin-top: 12px;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
 }
 
-.cartIcon,
+.miniCartActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* Иконка корзины без рамки/как у обычной иконки */
+.cartIcon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--text-primary);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.cartIcon:focus {
+  outline: none;
+}
+
+.cartIcon:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 3px;
+  border-radius: var(--border-radius-sm);
+}
+
+.cartIcon:hover {
+  color: var(--primary-color);
+}
+
 .userIcon {
   position: relative;
   color: var(--text-primary);
@@ -141,7 +181,6 @@
   transition: color var(--transition-fast);
 }
 
-.cartIcon:hover,
 .userIcon:hover {
   color: var(--primary-color);
 }

@@ -106,6 +106,25 @@ export const cartSlice = createSlice({
       state.items = next.items;
       recalcTotals(state);
     },
+    /**
+     * Обновляет availableQuantity и подрезает quantity по ответу /products/validate-stock
+     * @param {{ stockById: Record<number, number> }} action.payload
+     */
+    applyStockFromServer: (state, action) => {
+      const { stockById } = action.payload || {};
+      if (!stockById || typeof stockById !== "object") return;
+      for (const item of state.items) {
+        const av = stockById[item.id];
+        if (typeof av === "number" && Number.isFinite(av)) {
+          item.availableQuantity = av;
+          if (item.quantity > av) {
+            item.quantity = Math.max(0, av);
+          }
+        }
+      }
+      state.items = state.items.filter((i) => i.quantity > 0);
+      recalcTotals(state);
+    },
   },
 });
 
@@ -117,5 +136,6 @@ export const {
   setItemQuantity,
   clearCart,
   hydrateCart,
+  applyStockFromServer,
 } = cartSlice.actions;
 export default cartSlice.reducer;

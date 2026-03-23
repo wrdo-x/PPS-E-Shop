@@ -388,7 +388,7 @@ const getProductForEdit = async (req, res) => {
       id,
     ]);
     const images = await pool.query(
-      "SELECT id, image_url, is_main FROM product_images WHERE product_id = $1",
+      "SELECT id, image_url, is_main FROM product_images WHERE product_id = $1 ORDER BY is_main DESC, id ASC",
       [id],
     );
 

@@ -21,50 +21,8 @@
   background-color: var(--primary-color);
 }
 
-.benefits {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--spacing-xl);
-  margin: var(--spacing-xxl) 0;
-  padding: var(--spacing-xl) 0;
-  border-top: 1px solid var(--medium-gray);
-  border-bottom: 1px solid var(--medium-gray);
-}
-
-.benefit {
-  text-align: center;
-}
-
-.benefitIcon {
-  font-size: 3rem;
-  display: block;
-  margin-bottom: var(--spacing-md);
-}
-
-.benefit h3 {
-  font-size: 1.2rem;
-  font-weight: 600;
-  margin-bottom: var(--spacing-xs);
-  color: var(--text-primary);
-}
-
-.benefit p {
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-}
-
 @media (max-width: 768px) {
-  .benefits {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   .sectionTitle {
     font-size: 1.5rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .benefits {
-    grid-template-columns: 1fr;
   }
 }

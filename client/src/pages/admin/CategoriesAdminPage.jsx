@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Layout from "../../components/layout/Layout";
 import api from "../../services/api";
@@ -12,6 +12,9 @@ const CategoriesAdminPage = () => {
   const [success, setSuccess] = useState("");
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
+
+  const [catSearch, setCatSearch] = useState("");
+  const [brandSearch, setBrandSearch] = useState("");
 
   const [catName, setCatName] = useState("");
   const [catDesc, setCatDesc] = useState("");
@@ -45,6 +48,26 @@ const CategoriesAdminPage = () => {
     }
     load();
   }, [navigate, load]);
+
+  const filteredCategories = useMemo(() => {
+    const q = catSearch.trim().toLowerCase();
+    if (!q) return categories;
+    return categories.filter((c) => {
+      const name = (c?.name || "").toLowerCase();
+      const slug = (c?.slug || "").toLowerCase();
+      return name.includes(q) || slug.includes(q);
+    });
+  }, [categories, catSearch]);
+
+  const filteredBrands = useMemo(() => {
+    const q = brandSearch.trim().toLowerCase();
+    if (!q) return brands;
+    return brands.filter((b) => {
+      const name = (b?.name || "").toLowerCase();
+      const country = (b?.country || "").toLowerCase();
+      return name.includes(q) || country.includes(q);
+    });
+  }, [brands, brandSearch]);
 
   const addCategory = async (e) => {
     e.preventDefault();
@@ -247,8 +270,33 @@ const CategoriesAdminPage = () => {
               </button>
             </div>
 
+            <div className={styles.searchBlock}>
+              <div className={styles.searchRow}>
+                <input
+                  type="text"
+                  className={styles.searchInput}
+                  value={catSearch}
+                  onChange={(e) => setCatSearch(e.target.value)}
+                  placeholder="Поиск категории по названию/slug..."
+                  maxLength={120}
+                />
+                {catSearch && (
+                  <button
+                    type="button"
+                    className={styles.clearSearchBtn}
+                    onClick={() => setCatSearch("")}
+                  >
+                    Очистить
+                  </button>
+                )}
+              </div>
+            </div>
+
             <ul className={styles.list}>
-              {categories.map((c) => (
+              {filteredCategories.length === 0 ? (
+                <li className={styles.listEmpty}>Ничего не найдено</li>
+              ) : (
+                filteredCategories.map((c) => (
                 <li key={c.id} className={styles.listItem}>
                   <span>
                     <strong>{c.name}</strong>
@@ -265,7 +313,8 @@ const CategoriesAdminPage = () => {
                     Удалить
                   </button>
                 </li>
-              ))}
+              ))
+              )}
             </ul>
           </section>
 
@@ -323,25 +372,51 @@ const CategoriesAdminPage = () => {
               </button>
             </div>
 
-            <ul className={styles.list}>
-              {brands.map((b) => (
-                <li key={b.id} className={styles.listItem}>
-                  <span>
-                    <strong>{b.name}</strong>
-                    {b.country && (
-                      <span className={styles.muted}> · {b.country}</span>
-                    )}
-                  </span>
+            <div className={styles.searchBlock}>
+              <div className={styles.searchRow}>
+                <input
+                  type="text"
+                  className={styles.searchInput}
+                  value={brandSearch}
+                  onChange={(e) => setBrandSearch(e.target.value)}
+                  placeholder="Поиск бренда по названию/стране..."
+                  maxLength={120}
+                />
+                {brandSearch && (
                   <button
                     type="button"
-                    className={styles.dangerBtn}
-                    onClick={() => deleteBrand(b.id)}
-                    disabled={importBusy}
+                    className={styles.clearSearchBtn}
+                    onClick={() => setBrandSearch("")}
                   >
-                    Удалить
+                    Очистить
                   </button>
-                </li>
-              ))}
+                )}
+              </div>
+            </div>
+
+            <ul className={styles.list}>
+              {filteredBrands.length === 0 ? (
+                <li className={styles.listEmpty}>Ничего не найдено</li>
+              ) : (
+                filteredBrands.map((b) => (
+                  <li key={b.id} className={styles.listItem}>
+                    <span>
+                      <strong>{b.name}</strong>
+                      {b.country && (
+                        <span className={styles.muted}> · {b.country}</span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.dangerBtn}
+                      onClick={() => deleteBrand(b.id)}
+                      disabled={importBusy}
+                    >
+                      Удалить
+                    </button>
+                  </li>
+                ))
+              )}
             </ul>
           </section>
         </div>

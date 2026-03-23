@@ -1,0 +1,174 @@
+.page {
+  padding: 24px 0 48px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.75rem;
+  color: var(--text-primary);
+}
+
+.actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.empty {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.empty a {
+  color: var(--primary-color);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-md);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+
+.thumb {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  border-radius: var(--border-radius-sm);
+  background: var(--light-gray);
+  border: 1px solid var(--medium-gray);
+  flex-shrink: 0;
+}
+
+.body {
+  flex: 1;
+  min-width: 200px;
+}
+
+.name {
+  font-weight: 600;
+  font-size: 1.05rem;
+  margin: 0 0 8px;
+}
+
+.name a {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.name a:hover {
+  color: var(--primary-color);
+}
+
+.meta {
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.lineTotal {
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 8px;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.summary {
+  position: sticky;
+  top: 96px;
+  padding: 20px;
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-md);
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+
+.summaryTitle {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+
+.summaryRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+}
+
+.summaryTotal {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--medium-gray);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.checkoutBtn {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.continue {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 0.95rem;
+  color: var(--primary-color);
+}
+
+.continue:hover {
+  text-decoration: underline;
+}
+
+.stockHint {
+  font-size: 0.8rem;
+  color: var(--text-light);
+  margin-top: 4px;
+}
