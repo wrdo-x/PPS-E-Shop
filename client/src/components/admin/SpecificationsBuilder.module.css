@@ -74,7 +74,7 @@
 
 .rowsHeader {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: 1fr 1fr 36px;
   gap: var(--spacing-sm);
   font-size: 0.8rem;
   font-weight: 600;

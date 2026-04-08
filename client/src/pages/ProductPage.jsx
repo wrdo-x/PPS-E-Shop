@@ -5,6 +5,10 @@ import api from "../services/api";
 import { getImageUrl, handleImageError } from "../utils/imageHelper";
 import ProductCartActions from "../features/cart/ProductCartActions";
 import {
+  buildSpecKeyLabelMap,
+  isCategorySchemaSectionTitle,
+} from "../utils/categorySpecSchema";
+import {
   DEFAULT_FLAT_SECTION_TITLE,
   parseSpecificationsToSections,
 } from "../utils/productSpecifications";
@@ -83,10 +87,34 @@ const ProductPage = () => {
     [product?.specifications],
   );
 
+  const specKeyLabels = useMemo(
+    () => buildSpecKeyLabelMap(product?.category_spec_schema),
+    [product?.category_spec_schema],
+  );
+
+  const displaySpecKey = useCallback(
+    (key) => {
+      const k = typeof key === "string" ? key.trim() : String(key || "").trim();
+      if (!k) return "—";
+      return specKeyLabels[k] || formatSpecLabel(k);
+    },
+    [specKeyLabels],
+  );
+
   const cartProduct = useMemo(
     () => buildCartProduct(product, cartImageUrl),
     [product, cartImageUrl],
   );
+
+  const specRowsTotal = useMemo(() => {
+    let n = 0;
+    for (const section of specSections) {
+      for (const row of section.rows || []) {
+        if (String(row?.name || "").trim()) n += 1;
+      }
+    }
+    return n;
+  }, [specSections]);
 
   const goPrev = useCallback(() => {
     setActiveIndex((i) => (images.length ? Math.max(0, i - 1) : 0));
@@ -263,33 +291,29 @@ const ProductPage = () => {
 
               <section className={styles.section}>
                 <h2 className={styles.sectionTitle}>Характеристики</h2>
-                {specSections.length === 0 ||
-                specSections.every(
-                  (s) =>
-                    !s.rows?.some((r) => (r.name || "").trim()),
-                ) ? (
+                {specRowsTotal === 0 ? (
                   <p className={styles.emptySpecs}>
                     Дополнительные характеристики не указаны.
                   </p>
                 ) : (
                   <div className={styles.specBlocks}>
                     {specSections.map((section) => {
-                      const rows = (section.rows || []).filter((r) =>
-                        (r.name || "").trim(),
+                      const rows = (section.rows || []).filter((row) =>
+                        String(row?.name || "").trim(),
                       );
-                      if (rows.length === 0) return null;
-                      const showBlockTitle =
-                        !!(section.title || "").trim() &&
-                        !(
-                          specSections.length === 1 &&
-                          section.title === DEFAULT_FLAT_SECTION_TITLE
-                        );
+                      if (!rows.length) return null;
+                      const st = String(section.title || "").trim();
+                      const hideBlockTitle =
+                        !st ||
+                        isCategorySchemaSectionTitle(section.title) ||
+                        (specSections.length === 1 &&
+                          st === DEFAULT_FLAT_SECTION_TITLE);
                       return (
                         <div
                           key={section.id}
                           className={styles.specBlock}
                         >
-                          {showBlockTitle && (
+                          {!hideBlockTitle && (
                             <h3 className={styles.specBlockTitle}>
                               {section.title}
                             </h3>
@@ -297,9 +321,9 @@ const ProductPage = () => {
                           <table className={styles.specsTable}>
                             <tbody>
                               {rows.map((row, idx) => (
-                                <tr key={row.id || `${section.id}-${idx}`}>
+                                <tr key={row.id || `spec-${section.id}-${idx}`}>
                                   <td className={styles.specKey}>
-                                    {formatSpecLabel(row.name)}
+                                    {displaySpecKey(row.name)}
                                   </td>
                                   <td className={styles.specVal}>
                                     {row.value || "—"}

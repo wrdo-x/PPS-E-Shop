@@ -98,6 +98,10 @@ export function parseSpecificationsToSections(raw) {
 export function capitalizeSpecKey(key) {
   const s = String(key);
   if (!s) return s;
+  // Важно: технические ключи для фильтрации (frequency, l3_cache, socket, ram, ssd и т.п.)
+  // должны сохраняться без изменений. Капитализируем только ключи,
+  // которые начинаются с кириллицы (обычно это "человеческие" названия).
+  if (/^[A-Za-z0-9_]/.test(s)) return s;
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 

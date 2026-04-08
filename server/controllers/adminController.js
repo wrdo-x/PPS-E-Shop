@@ -10,7 +10,7 @@ const getStats = async (req, res) => {
         (SELECT COUNT(*) FROM users) as total_users,
         (SELECT COUNT(*) FROM products WHERE is_active = true) as total_products,
         (SELECT COUNT(*) FROM orders) as total_orders,
-        (SELECT COUNT(*) FROM orders WHERE status = 'pending') as pending_orders,
+        (SELECT COUNT(*) FROM orders WHERE status = 'reserved') as pending_orders,
         (SELECT COALESCE(SUM(total_amount), 0) FROM orders) as total_revenue,
         (SELECT COALESCE(AVG(total_amount), 0) FROM orders) as avg_order_value
     `);
@@ -311,7 +311,7 @@ const updateOrderStatus = async (req, res) => {
     const { status } = req.body;
 
     const validStatuses = [
-      "pending",
+      "reserved",
       "paid",
       "shipped",
       "delivered",

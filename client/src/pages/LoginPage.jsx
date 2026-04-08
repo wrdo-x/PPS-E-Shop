@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import Layout from "../components/layout/Layout";
 import api from "../services/api";
 import styles from "./AuthPage.module.css";
+import {
+  getAccessToken,
+  setAuthSession,
+} from "../utils/authStorage";
 
 const LoginPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -14,7 +19,7 @@ const LoginPage = () => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = getAccessToken();
     if (!token) return;
 
     const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -35,16 +40,17 @@ const LoginPage = () => {
 
     try {
       const data = await api.post("/auth/login", formData);
-
-      // Сохраняем токен в localStorage
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
+      setAuthSession({
+        accessToken: data.accessToken || data.token,
+        refreshToken: data.refreshToken,
+        user: data.user,
+      });
 
       // Перенаправляем в зависимости от роли
       if (data.user.role === "admin") {
-        navigate("/admin");
+        navigate(location.state?.from || "/admin");
       } else {
-        navigate("/profile");
+        navigate(location.state?.from || "/profile");
       }
     } catch (err) {
       setError(err.message);
@@ -58,6 +64,9 @@ const LoginPage = () => {
       <div className={styles.authContainer}>
         <div className={styles.authCard}>
           <h1 className={styles.authTitle}>Вход в аккаунт</h1>
+          {location.state?.message && (
+            <div className={styles.error}>{location.state.message}</div>
+          )}
 
           {error && <div className={styles.error}>{error}</div>}
 

@@ -1,12 +1,20 @@
-import React, { useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDropzone } from "react-dropzone";
 import Layout from "../../components/layout/Layout";
 import useSubmitProtection from "../../hooks/useSubmitProtection";
 import api from "../../services/api";
 import styles from "./Admin.module.css";
+import CategorySchemaSpecsBlock from "../../components/admin/CategorySchemaSpecsBlock";
 import SpecificationsBuilder from "../../components/admin/SpecificationsBuilder";
 import { sectionsToSpecificationsObject } from "../../utils/productSpecifications";
+import {
+  buildDefaultSpecSectionsFromCategorySchema,
+  buildSpecKeyLabelMap,
+  combineSpecSections,
+  splitSpecSections,
+  stripCategorySchemaSections,
+} from "../../utils/categorySpecSchema";
 
 const AddProductPage = () => {
   const navigate = useNavigate();
@@ -99,6 +107,58 @@ const AddProductPage = () => {
       return newData;
     });
   };
+
+  useEffect(() => {
+    const categoryId = formData.category_id;
+    if (!categoryId) {
+      setSpecSections((prev) => splitSpecSections(prev).otherSections);
+      return;
+    }
+    const cat = categories.find((c) => String(c.id) === String(categoryId));
+    if (!cat) return;
+
+    setSpecSections((prev) => {
+      const { otherSections } = splitSpecSections(prev);
+      const built = buildDefaultSpecSectionsFromCategorySchema(cat.spec_schema);
+      const catSec = built[0] || null;
+      return combineSpecSections(catSec, otherSections);
+    });
+  }, [formData.category_id, categories]);
+
+  const { categorySection, otherSections } = useMemo(
+    () => splitSpecSections(specSections),
+    [specSections],
+  );
+
+  const handleCategorySpecValueChange = useCallback((rowId, value) => {
+    setSpecSections((prev) => {
+      const { categorySection: catSec, otherSections: rest } =
+        splitSpecSections(prev);
+      if (!catSec) return prev;
+      const nextCat = {
+        ...catSec,
+        rows: catSec.rows.map((r) =>
+          r.id === rowId ? { ...r, value } : r,
+        ),
+      };
+      return combineSpecSections(nextCat, rest);
+    });
+  }, []);
+
+  const handleExtraSpecsChange = useCallback((nextOther) => {
+    setSpecSections((prev) => {
+      const { categorySection: catSec } = splitSpecSections(prev);
+      const cleaned = stripCategorySchemaSections(nextOther);
+      return combineSpecSections(catSec, cleaned);
+    });
+  }, []);
+
+  const specKeyLabels = useMemo(() => {
+    const categoryId = formData.category_id;
+    if (!categoryId) return {};
+    const cat = categories.find((c) => String(c.id) === String(categoryId));
+    return buildSpecKeyLabelMap(cat?.spec_schema);
+  }, [formData.category_id, categories]);
 
   const createProduct = async () => {
     const data = await api.post("/admin/products", {
@@ -390,9 +450,22 @@ const AddProductPage = () => {
 
               <h3 className={styles.sectionTitle}>Характеристики</h3>
               <div className={styles.formGroup}>
+                <CategorySchemaSpecsBlock
+                  section={categorySection}
+                  specKeyLabels={specKeyLabels}
+                  onRowValueChange={handleCategorySpecValueChange}
+                />
+                {categorySection && (
+                  <h4
+                    className={styles.sectionTitle}
+                    style={{ fontSize: "1.05rem", marginTop: "1.25rem" }}
+                  >
+                    Дополнительные характеристики
+                  </h4>
+                )}
                 <SpecificationsBuilder
-                  sections={specSections}
-                  onChange={setSpecSections}
+                  sections={otherSections}
+                  onChange={handleExtraSpecsChange}
                 />
               </div>
             </div>

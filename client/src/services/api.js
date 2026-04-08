@@ -1,3 +1,10 @@
+import {
+  clearAuthSession,
+  getAccessToken,
+  getRefreshToken,
+  setAuthSession,
+} from "../utils/authStorage";
+
 const DEFAULT_API_ORIGIN = "http://localhost:5000";
 const API_ORIGIN = process.env.REACT_APP_API_URL || DEFAULT_API_ORIGIN;
 const API_BASE_URL = `${API_ORIGIN.replace(/\/$/, "")}/api`;
@@ -14,8 +21,38 @@ function buildQuery(params) {
 }
 
 class ApiService {
+  refreshingPromise = null;
+
+  async refreshAccessToken() {
+    if (this.refreshingPromise) return this.refreshingPromise;
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) throw new Error("Сессия истекла. Войдите снова.");
+
+    this.refreshingPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    })
+      .then(async (resp) => {
+        const payload = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          throw new Error(payload?.error || "Не удалось обновить сессию");
+        }
+        setAuthSession({
+          accessToken: payload.accessToken || payload.token,
+          refreshToken: payload.refreshToken,
+        });
+        return payload.accessToken || payload.token;
+      })
+      .finally(() => {
+        this.refreshingPromise = null;
+      });
+
+    return this.refreshingPromise;
+  }
+
   async request(endpoint, options = {}) {
-    const token = localStorage.getItem("token");
+    const token = getAccessToken();
 
     const headers = new Headers(options.headers || {});
     if (!headers.has("Authorization") && token) {
@@ -38,6 +75,20 @@ class ApiService {
     const payload = isJson ? await response.json() : await response.text();
 
     if (!response.ok) {
+      const shouldTryRefresh =
+        !options._retry &&
+        (response.status === 401 || response.status === 403) &&
+        !String(endpoint).startsWith("/auth/refresh");
+
+      if (shouldTryRefresh && getRefreshToken()) {
+        try {
+          await this.refreshAccessToken();
+          return this.request(endpoint, { ...options, _retry: true });
+        } catch {
+          clearAuthSession();
+        }
+      }
+
       const validationMsg =
         payload &&
         payload.errors &&
@@ -98,6 +149,14 @@ class ApiService {
   }
   getProductById(id) {
     return this.get(`/products/${id}`);
+  }
+
+  createYooPayment(payload) {
+    return this.post("/payments/create", payload);
+  }
+
+  getOrderPaymentStatus(orderNumber) {
+    return this.get(`/payments/status/${encodeURIComponent(orderNumber)}`);
   }
 }
 

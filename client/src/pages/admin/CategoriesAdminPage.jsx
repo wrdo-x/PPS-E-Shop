@@ -23,6 +23,11 @@ const CategoriesAdminPage = () => {
   const [categoriesJson, setCategoriesJson] = useState("");
   const [brandsJson, setBrandsJson] = useState("");
   const [importBusy, setImportBusy] = useState(false);
+  const [schemaOpenId, setSchemaOpenId] = useState(null);
+  const [schemaText, setSchemaText] = useState("");
+  const [schemaError, setSchemaError] = useState("");
+  const [schemaSaving, setSchemaSaving] = useState(false);
+  const [schemaFields, setSchemaFields] = useState([]);
 
   const load = useCallback(async () => {
     setError("");
@@ -116,6 +121,133 @@ const CategoriesAdminPage = () => {
     } catch (err) {
       setError(err.message);
     }
+  };
+
+  const emptySchema = useMemo(() => ({ fields: [] }), []);
+
+  const openSchema = (cat) => {
+    setSchemaError("");
+    setSchemaOpenId(cat.id);
+    const base =
+      cat?.spec_schema != null && typeof cat.spec_schema === "object"
+        ? cat.spec_schema
+        : emptySchema;
+    setSchemaText(JSON.stringify(base, null, 2));
+    const fields = Array.isArray(base?.fields) ? base.fields : [];
+    setSchemaFields(
+      fields.map((f) => ({
+        key: String(f?.key || "").trim(),
+        label: String(f?.label || "").trim(),
+        type: f?.type === "enum" ? "enum" : "number",
+        filter: f?.filter === "multi" ? "multi" : "range",
+        required: !!f?.required,
+      })),
+    );
+  };
+
+  const closeSchema = () => {
+    setSchemaOpenId(null);
+    setSchemaText("");
+    setSchemaError("");
+    setSchemaFields([]);
+  };
+
+  const saveSchema = async () => {
+    if (!schemaOpenId) return;
+    setSchemaError("");
+    const errors = [];
+    const seen = new Set();
+    const cleanFields = schemaFields
+      .map((f, idx) => {
+        const key = String(f.key || "").trim();
+        const label = String(f.label || "").trim();
+        const type = f.type === "enum" ? "enum" : "number";
+        const filter = type === "enum" ? "multi" : "range";
+        const required = !!f.required;
+        if (!key) {
+          errors.push(`Строка ${idx + 1}: ключ обязателен`);
+          return null;
+        }
+        if (!/^[a-zA-Z0-9_]{1,50}$/.test(key)) {
+          errors.push(`Строка ${idx + 1}: ключ "${key}" должен быть латиница/цифры/_`);
+          return null;
+        }
+        if (seen.has(key)) {
+          errors.push(`Повтор ключа: "${key}"`);
+          return null;
+        }
+        seen.add(key);
+        return { key, label: label || key, type, filter, required };
+      })
+      .filter(Boolean);
+    if (errors.length) {
+      setSchemaError(errors[0]);
+      return;
+    }
+    const parsed = cleanFields.length ? { fields: cleanFields } : null;
+    setSchemaSaving(true);
+    try {
+      await api.put(`/admin/categories/${schemaOpenId}/spec-schema`, {
+        spec_schema: parsed,
+      });
+      setSuccess("Схема характеристик сохранена");
+      await load();
+      closeSchema();
+    } catch (e) {
+      setSchemaError(e.message || "Не удалось сохранить схему");
+    } finally {
+      setSchemaSaving(false);
+    }
+  };
+
+  const updateField = (index, patch) => {
+    setSchemaFields((prev) => {
+      const next = [...prev];
+      next[index] = { ...next[index], ...patch };
+      // sync JSON preview for advanced users
+      const schemaObj = { fields: next.map((f) => ({
+        key: String(f.key || "").trim(),
+        label: String(f.label || "").trim(),
+        type: f.type === "enum" ? "enum" : "number",
+        filter: (f.type === "enum" ? "multi" : "range"),
+        required: !!f.required,
+      })) };
+      setSchemaText(JSON.stringify(schemaObj, null, 2));
+      return next;
+    });
+  };
+
+  const addFieldRow = () => {
+    setSchemaFields((prev) => {
+      const next = [
+        ...prev,
+        { key: "", label: "", type: "number", filter: "range", required: false },
+      ];
+      const schemaObj = { fields: next.map((f) => ({
+        key: String(f.key || "").trim(),
+        label: String(f.label || "").trim(),
+        type: f.type === "enum" ? "enum" : "number",
+        filter: (f.type === "enum" ? "multi" : "range"),
+        required: !!f.required,
+      })) };
+      setSchemaText(JSON.stringify(schemaObj, null, 2));
+      return next;
+    });
+  };
+
+  const removeFieldRow = (index) => {
+    setSchemaFields((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      const schemaObj = { fields: next.map((f) => ({
+        key: String(f.key || "").trim(),
+        label: String(f.label || "").trim(),
+        type: f.type === "enum" ? "enum" : "number",
+        filter: (f.type === "enum" ? "multi" : "range"),
+        required: !!f.required,
+      })) };
+      setSchemaText(JSON.stringify(schemaObj, null, 2));
+      return next;
+    });
   };
 
   const deleteBrand = async (id) => {
@@ -297,23 +429,172 @@ const CategoriesAdminPage = () => {
                 <li className={styles.listEmpty}>Ничего не найдено</li>
               ) : (
                 filteredCategories.map((c) => (
-                <li key={c.id} className={styles.listItem}>
-                  <span>
-                    <strong>{c.name}</strong>
-                    {c.slug && (
-                      <span className={styles.muted}> · {c.slug}</span>
+                  <li key={c.id}>
+                    <div className={styles.listItem}>
+                      <span>
+                        <strong>{c.name}</strong>
+                        {c.slug && (
+                          <span className={styles.muted}> · {c.slug}</span>
+                        )}
+                      </span>
+                      <span className={styles.categoryActions}>
+                        <button
+                          type="button"
+                          className={styles.schemaBtn}
+                          onClick={() =>
+                            schemaOpenId === c.id ? closeSchema() : openSchema(c)
+                          }
+                          disabled={importBusy}
+                        >
+                          {schemaOpenId === c.id ? "Закрыть схему" : "Схема"}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.dangerBtn}
+                          onClick={() => deleteCategory(c.id)}
+                          disabled={importBusy}
+                        >
+                          Удалить
+                        </button>
+                      </span>
+                    </div>
+
+                    {schemaOpenId === c.id && (
+                      <div
+                        className={styles.modalOverlay}
+                        role="dialog"
+                        aria-modal="true"
+                        onMouseDown={(e) => {
+                          if (e.target === e.currentTarget) closeSchema();
+                        }}
+                      >
+                        <div className={styles.modal}>
+                          <div className={styles.modalHeader}>
+                            <h3 className={styles.modalTitle}>
+                              Схема характеристик: {c.name}
+                            </h3>
+                            <button
+                              type="button"
+                              className={styles.closeBtn}
+                              onClick={closeSchema}
+                            >
+                              Закрыть
+                            </button>
+                          </div>
+
+                          <div className={styles.schemaGrid}>
+                            <div className={styles.helpText}>
+                              Ключ: латиница/цифры/_ (пример: <code>l3_cache</code>).
+                              Эти ключи попадут в <code>specifications</code> и будут
+                              использоваться в фильтрах каталога.
+                            </div>
+
+                            <table className={styles.schemaTable}>
+                              <thead>
+                                <tr>
+                                  <th>Ключ</th>
+                                  <th>Название</th>
+                                  <th>Тип</th>
+                                  <th>Обяз.</th>
+                                  <th></th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {schemaFields.map((f, idx) => (
+                                  <tr key={`${idx}-${f.key}`}>
+                                    <td>
+                                      <input
+                                        className={styles.cellInput}
+                                        value={f.key}
+                                        onChange={(e) =>
+                                          updateField(idx, { key: e.target.value })
+                                        }
+                                        placeholder="weight_kg"
+                                      />
+                                    </td>
+                                    <td>
+                                      <input
+                                        className={styles.cellInput}
+                                        value={f.label}
+                                        onChange={(e) =>
+                                          updateField(idx, { label: e.target.value })
+                                        }
+                                        placeholder="Вес, кг"
+                                      />
+                                    </td>
+                                    <td>
+                                      <select
+                                        className={styles.cellSelect}
+                                        value={f.type}
+                                        onChange={(e) =>
+                                          updateField(idx, { type: e.target.value })
+                                        }
+                                      >
+                                        <option value="number">Число (диапазон)</option>
+                                        <option value="enum">Список (enum)</option>
+                                      </select>
+                                    </td>
+                                    <td>
+                                      <input
+                                        className={styles.cellCheckbox}
+                                        type="checkbox"
+                                        checked={!!f.required}
+                                        onChange={(e) =>
+                                          updateField(idx, {
+                                            required: e.target.checked,
+                                          })
+                                        }
+                                      />
+                                    </td>
+                                    <td>
+                                      <div className={styles.rowActions}>
+                                        <button
+                                          type="button"
+                                          className={styles.dangerSmallBtn}
+                                          onClick={() => removeFieldRow(idx)}
+                                          disabled={schemaSaving}
+                                        >
+                                          Удалить
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+
+                            <div className={styles.modalFooter}>
+                              <div className={styles.footerLeft}>
+                                <button
+                                  type="button"
+                                  className={styles.smallBtn}
+                                  onClick={addFieldRow}
+                                  disabled={schemaSaving}
+                                >
+                                  + Добавить поле
+                                </button>
+                              </div>
+                              <div className={styles.footerRight}>
+                                <button
+                                  type="button"
+                                  className={styles.primaryBtn}
+                                  onClick={saveSchema}
+                                  disabled={schemaSaving}
+                                >
+                                  {schemaSaving ? "Сохранение..." : "Сохранить"}
+                                </button>
+                              </div>
+                            </div>
+
+                            {schemaError && (
+                              <div className={styles.schemaError}>{schemaError}</div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     )}
-                  </span>
-                  <button
-                    type="button"
-                    className={styles.dangerBtn}
-                    onClick={() => deleteCategory(c.id)}
-                    disabled={importBusy}
-                  >
-                    Удалить
-                  </button>
-                </li>
-              ))
+                  </li>
+                ))
               )}
             </ul>
           </section>

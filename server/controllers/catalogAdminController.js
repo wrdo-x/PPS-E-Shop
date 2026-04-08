@@ -56,14 +56,18 @@ const createCategory = async (req, res) => {
     const description = req.body.description
       ? String(req.body.description).trim()
       : null;
+    const specSchema =
+      req.body.spec_schema && typeof req.body.spec_schema === "object"
+        ? req.body.spec_schema
+        : null;
     let slug = (req.body.slug || "").trim() || slugify(name);
     slug = await ensureUniqueCategorySlug(slug);
 
     const result = await pool.query(
-      `INSERT INTO categories (name, slug, description, image_url)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, name, slug, description`,
-      [name, slug, description, req.body.image_url || null],
+      `INSERT INTO categories (name, slug, description, image_url, spec_schema)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, name, slug, description, spec_schema`,
+      [name, slug, description, req.body.image_url || null, specSchema],
     );
 
     res.status(201).json(result.rows[0]);
@@ -73,6 +77,32 @@ const createCategory = async (req, res) => {
       return res.status(409).json({ error: "Такой slug уже занят" });
     }
     res.status(500).json({ error: "Ошибка сервера" });
+  }
+};
+
+const updateCategorySpecSchema = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const schema = req.body?.spec_schema;
+    if (schema !== null && (typeof schema !== "object" || Array.isArray(schema))) {
+      return res.status(400).json({
+        error: "spec_schema должен быть объектом JSON или null",
+      });
+    }
+    const result = await pool.query(
+      `UPDATE categories
+       SET spec_schema = $1
+       WHERE id = $2
+       RETURNING id, name, slug, spec_schema`,
+      [schema, id],
+    );
+    if (!result.rows.length) {
+      return res.status(404).json({ error: "Категория не найдена" });
+    }
+    return res.json(result.rows[0]);
+  } catch (error) {
+    console.error("updateCategorySpecSchema:", error);
+    return res.status(500).json({ error: "Ошибка сервера" });
   }
 };
 
@@ -318,6 +348,7 @@ module.exports = {
   createCategory,
   deleteCategory,
   importCategoriesJson,
+  updateCategorySpecSchema,
   createBrand,
   deleteBrand,
   importBrandsJson,

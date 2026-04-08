@@ -8,6 +8,8 @@ const authRoutes = require("./routes/auth");
 const adminRoutes = require("./routes/admin");
 const categoriesRoutes = require("./routes/categories");
 const brandsRoutes = require("./routes/brands");
+const paymentRoutes = require("./routes/payments");
+const catalogRoutes = require("./routes/catalog");
 
 const errorHandler = require("./middleware/errorHandler");
 
@@ -31,6 +33,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/categories", categoriesRoutes);
 app.use("/api/brands", brandsRoutes);
+app.use("/api/payments", paymentRoutes);
+app.use("/api/catalog", catalogRoutes);
 
 // Базовый маршрут для проверки
 app.get("/api/health", (req, res) => {

@@ -4,6 +4,10 @@ import Layout from "../components/layout/Layout";
 import api from "../services/api";
 import Avatar from "../components/common/Avatar";
 import styles from "./ProfilePage.module.css";
+import {
+  clearAuthSession,
+  getAccessToken,
+} from "../utils/authStorage";
 
 import {
   formatRuPhonePretty,
@@ -11,6 +15,25 @@ import {
   isValidRuPhone,
   normalizeRuPhoneToE164,
 } from "../utils/profileValidation";
+
+function orderStatusLabel(status) {
+  switch (status) {
+    case "paid":
+      return "Оплачен";
+    case "reserved":
+      return "Зарезервирован";
+    case "pending_payment":
+      return "Ожидает оплаты";
+    case "shipped":
+      return "Отправлен";
+    case "delivered":
+      return "Доставлен";
+    case "cancelled":
+      return "Отменён";
+    default:
+      return status || "—";
+  }
+}
 
 const ProfilePage = () => {
   const navigate = useNavigate();
@@ -33,9 +56,12 @@ const ProfilePage = () => {
   }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = getAccessToken();
     if (!token) {
-      navigate("/login");
+      navigate("/login", {
+        replace: true,
+        state: { message: "Сессия истекла. Войдите снова." },
+      });
       return;
     }
 
@@ -52,6 +78,14 @@ const ProfilePage = () => {
           avatar_url: data?.user?.avatar_url || "",
         });
       } catch (e) {
+        if (e?.status === 401 || e?.status === 403) {
+          clearAuthSession();
+          navigate("/login", {
+            replace: true,
+            state: { message: "Сессия истекла. Войдите снова." },
+          });
+          return;
+        }
         setError(e.message || "Не удалось загрузить профиль");
       } finally {
         setLoading(false);
@@ -62,8 +96,7 @@ const ProfilePage = () => {
   }, [navigate]);
 
   const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    clearAuthSession();
     navigate("/");
   };
 
@@ -210,157 +243,200 @@ const ProfilePage = () => {
         {success && <div className={styles.success}>{success}</div>}
 
         {!loading && !error && (
-          <div className={styles.card}>
-            <div className={styles.profileGrid}>
-              <div className={styles.avatarCol}>
-                <Avatar
-                  src={
-                    (isEditing ? form.avatar_url : "") ||
-                    profile?.user?.avatar_url ||
-                    ""
-                  }
-                  seed={profile?.user?.email || String(profile?.user?.id || "")}
-                  name={[
-                    profile?.user?.first_name,
-                    profile?.user?.last_name,
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  size={120}
-                />
-
-                {isEditing && (
-                  <div className={styles.avatarActions}>
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      onClick={() => {
-                        const baseSeed =
-                          form.first_name?.trim() ||
-                          profile?.user?.email ||
-                          String(profile?.user?.id || "user");
-                        const seed = `${baseSeed}-${Date.now()}`;
-                        const url = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(
-                          seed,
-                        )}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,fde68a&radius=50`;
-                        setForm((prev) => ({ ...prev, avatar_url: url }));
-                      }}
-                    >
-                      Сгенерировать аватар
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <form className={styles.form} onSubmit={save}>
-                <div className={styles.formGroup}>
-                  <label>Email</label>
-                  <input value={profile?.user?.email || ""} disabled />
-                </div>
-
-                <div className={styles.row2}>
-                  <div className={styles.formGroup}>
-                    <label>Имя *</label>
-                    <input
-                      value={form.first_name}
-                      onChange={(e) =>
-                        setForm((p) => ({ ...p, first_name: e.target.value }))
-                      }
-                      maxLength={60}
-                      placeholder="Иван"
-                      autoComplete="given-name"
-                      disabled={!isEditing}
-                    />
-                    {isEditing && !validation.firstOk && (
-                      <div className={styles.fieldError}>
-                        Только буквы, пробел или дефис
-                      </div>
-                    )}
-                  </div>
-                  <div className={styles.formGroup}>
-                    <label>Фамилия *</label>
-                    <input
-                      value={form.last_name}
-                      onChange={(e) =>
-                        setForm((p) => ({ ...p, last_name: e.target.value }))
-                      }
-                      maxLength={60}
-                      placeholder="Петров"
-                      autoComplete="family-name"
-                      disabled={!isEditing}
-                    />
-                    {isEditing && !validation.lastOk && (
-                      <div className={styles.fieldError}>
-                        Только буквы, пробел или дефис
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label>Телефон</label>
-                  <input
-                    value={form.phone}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        phone: (() => {
-                          const formatted = formatRuPhonePretty(e.target.value);
-                          // защита: префикс +7 всегда должен оставаться
-                          return formatted && formatted.startsWith("+7")
-                            ? formatted
-                            : "+7";
-                        })(),
-                      }))
+          <>
+            <div className={styles.card}>
+              <div className={styles.profileGrid}>
+                <div className={styles.avatarCol}>
+                  <Avatar
+                    src={
+                      (isEditing ? form.avatar_url : "") ||
+                      profile?.user?.avatar_url ||
+                      ""
                     }
-                    onKeyDown={handlePhoneKeyDown}
-                    maxLength={18}
-                    placeholder="+7 (999) 999-99-99"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    disabled={!isEditing}
+                    seed={profile?.user?.email || String(profile?.user?.id || "")}
+                    name={[
+                      profile?.user?.first_name,
+                      profile?.user?.last_name,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    size={120}
                   />
+
                   {isEditing && (
-                    <div className={styles.hint}>
-                      Формат: <code>+7 (999) 999-99-99</code>
-                    </div>
-                  )}
-                  {isEditing && !validation.phoneOk && (
-                    <div className={styles.fieldError}>
-                      Телефон должен быть в формате +7 (999) 999-99-99
+                    <div className={styles.avatarActions}>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        onClick={() => {
+                          const baseSeed =
+                            form.first_name?.trim() ||
+                            profile?.user?.email ||
+                            String(profile?.user?.id || "user");
+                          const seed = `${baseSeed}-${Date.now()}`;
+                          const url = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(
+                            seed,
+                          )}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,fde68a&radius=50`;
+                          setForm((prev) => ({ ...prev, avatar_url: url }));
+                        }}
+                      >
+                        Сгенерировать аватар
+                      </button>
                     </div>
                   )}
                 </div>
 
-                {isAdmin && (
+                <form className={styles.form} onSubmit={save}>
                   <div className={styles.formGroup}>
-                    <label>Роль</label>
-                    <input value={profile?.user?.role || ""} disabled />
+                    <label>Email</label>
+                    <input value={profile?.user?.email || ""} disabled />
                   </div>
-                )}
 
-                {isEditing && (
-                  <div className={styles.footerActions}>
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      onClick={cancelEditing}
-                      disabled={saving}
-                    >
-                      Отмена
-                    </button>
-                    <button
-                      type="submit"
-                      className="btn btn-primary"
-                      disabled={!validation.canSave}
-                    >
-                      {saving ? "Сохранение..." : "Сохранить"}
-                    </button>
+                  <div className={styles.row2}>
+                    <div className={styles.formGroup}>
+                      <label>Имя *</label>
+                      <input
+                        value={form.first_name}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, first_name: e.target.value }))
+                        }
+                        maxLength={60}
+                        placeholder="Иван"
+                        autoComplete="given-name"
+                        disabled={!isEditing}
+                      />
+                      {isEditing && !validation.firstOk && (
+                        <div className={styles.fieldError}>
+                          Только буквы, пробел или дефис
+                        </div>
+                      )}
+                    </div>
+                    <div className={styles.formGroup}>
+                      <label>Фамилия *</label>
+                      <input
+                        value={form.last_name}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, last_name: e.target.value }))
+                        }
+                        maxLength={60}
+                        placeholder="Петров"
+                        autoComplete="family-name"
+                        disabled={!isEditing}
+                      />
+                      {isEditing && !validation.lastOk && (
+                        <div className={styles.fieldError}>
+                          Только буквы, пробел или дефис
+                        </div>
+                      )}
+                    </div>
                   </div>
-                )}
-              </form>
+
+                  <div className={styles.formGroup}>
+                    <label>Телефон</label>
+                    <input
+                      value={form.phone}
+                      onChange={(e) =>
+                        setForm((p) => ({
+                          ...p,
+                          phone: (() => {
+                            const formatted = formatRuPhonePretty(e.target.value);
+                            // защита: префикс +7 всегда должен оставаться
+                            return formatted && formatted.startsWith("+7")
+                              ? formatted
+                              : "+7";
+                          })(),
+                        }))
+                      }
+                      onKeyDown={handlePhoneKeyDown}
+                      maxLength={18}
+                      placeholder="+7 (999) 999-99-99"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      disabled={!isEditing}
+                    />
+                    {isEditing && (
+                      <div className={styles.hint}>
+                        Формат: <code>+7 (999) 999-99-99</code>
+                      </div>
+                    )}
+                    {isEditing && !validation.phoneOk && (
+                      <div className={styles.fieldError}>
+                        Телефон должен быть в формате +7 (999) 999-99-99
+                      </div>
+                    )}
+                  </div>
+
+                  {isAdmin && (
+                    <div className={styles.formGroup}>
+                      <label>Роль</label>
+                      <input value={profile?.user?.role || ""} disabled />
+                    </div>
+                  )}
+
+                  {isEditing && (
+                    <div className={styles.footerActions}>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        onClick={cancelEditing}
+                        disabled={saving}
+                      >
+                        Отмена
+                      </button>
+                      <button
+                        type="submit"
+                        className="btn btn-primary"
+                        disabled={!validation.canSave}
+                      >
+                        {saving ? "Сохранение..." : "Сохранить"}
+                      </button>
+                    </div>
+                  )}
+                </form>
+              </div>
             </div>
-          </div>
+
+            <div className={styles.ordersCard}>
+              <h2 className={styles.ordersTitle}>Мои заказы</h2>
+              {Array.isArray(profile?.orders) && profile.orders.length > 0 ? (
+                <div className={styles.ordersList}>
+                  {profile.orders.map((o) => (
+                    <div key={o.id} className={styles.orderItem}>
+                      <div className={styles.orderRow}>
+                        <div>
+                          <span className={styles.orderMeta}>Заказ </span>
+                          <span className={styles.orderNumber}>
+                            {o.order_number}
+                          </span>
+                        </div>
+                        <div className={styles.orderStatus}>
+                          {orderStatusLabel(o.status)}
+                        </div>
+                      </div>
+                      <div className={styles.orderRow}>
+                        <div className={styles.orderMeta}>
+                          Сумма:{" "}
+                          <strong>
+                            {new Intl.NumberFormat("ru-RU").format(
+                              Number(o.total_amount || 0),
+                            )}{" "}
+                            ₽
+                          </strong>
+                        </div>
+                        <div className={styles.orderMeta}>
+                          {o.created_at
+                            ? new Date(o.created_at).toLocaleString("ru-RU")
+                            : ""}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className={styles.emptyOrders}>У вас пока нет заказов.</div>
+              )}
+            </div>
+          </>
         )}
       </div>
     </Layout>

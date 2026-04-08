@@ -18,6 +18,10 @@ router.post(
   catalogAdminController.importCategoriesJson,
 );
 router.post("/categories", catalogAdminController.createCategory);
+router.put(
+  "/categories/:id/spec-schema",
+  catalogAdminController.updateCategorySpecSchema,
+);
 router.delete("/categories/:id", catalogAdminController.deleteCategory);
 
 router.post("/brands/import-json", catalogAdminController.importBrandsJson);

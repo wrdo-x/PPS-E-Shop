@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import Layout from "../components/layout/Layout";
 import api from "../services/api";
 import styles from "./AuthPage.module.css";
+import { getAccessToken, setAuthSession } from "../utils/authStorage";
 import {
   formatRuPhonePretty,
   isValidName,
@@ -24,7 +25,7 @@ const RegisterPage = () => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = getAccessToken();
     if (!token) return;
 
     const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -107,9 +108,11 @@ const RegisterPage = () => {
         phone: formData.phone ? normalizeRuPhoneToE164(formData.phone) : null,
       });
 
-      // Сохраняем токен в localStorage
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
+      setAuthSession({
+        accessToken: data.accessToken || data.token,
+        refreshToken: data.refreshToken,
+        user: data.user,
+      });
 
       navigate("/profile");
     } catch (err) {

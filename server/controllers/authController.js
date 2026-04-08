@@ -3,6 +3,8 @@ const jwt = require("jsonwebtoken");
 const { body, validationResult } = require("express-validator");
 const pool = require("../config/database");
 const { JWT_SECRET } = require("../middleware/auth");
+const ACCESS_TOKEN_EXPIRES_IN = process.env.ACCESS_TOKEN_EXPIRES_IN || "15m";
+const REFRESH_TOKEN_EXPIRES_IN = process.env.REFRESH_TOKEN_EXPIRES_IN || "7d";
 
 const NAME_REGEX = /^[A-Za-zА-Яа-яЁё\s-]+$/;
 const PHONE_REGEX = /^\+7\d{10}$/;
@@ -17,6 +19,22 @@ function normalizeRuPhoneToE164(value) {
   d = d.slice(0, 11);
   if (d.length !== 11) return "";
   return `+${d}`;
+}
+
+function signAccessToken(user) {
+  return jwt.sign(
+    { id: user.id, email: user.email, role: user.role },
+    JWT_SECRET,
+    { expiresIn: ACCESS_TOKEN_EXPIRES_IN },
+  );
+}
+
+function signRefreshToken(user) {
+  return jwt.sign(
+    { id: user.id, email: user.email, role: user.role, type: "refresh" },
+    JWT_SECRET,
+    { expiresIn: REFRESH_TOKEN_EXPIRES_IN },
+  );
 }
 
 // Валидация регистрации
@@ -117,20 +135,14 @@ const register = async (req, res) => {
       newUser.rows[0].id,
     ]);
 
-    // Генерируем JWT токен
-    const token = jwt.sign(
-      {
-        id: newUser.rows[0].id,
-        email: newUser.rows[0].email,
-        role: newUser.rows[0].role,
-      },
-      JWT_SECRET,
-      { expiresIn: "7d" },
-    );
+    const accessToken = signAccessToken(newUser.rows[0]);
+    const refreshToken = signRefreshToken(newUser.rows[0]);
 
     res.status(201).json({
       message: "Регистрация прошла успешно",
-      token,
+      token: accessToken,
+      accessToken,
+      refreshToken,
       user: newUser.rows[0],
     });
   } catch (error) {
@@ -176,24 +188,56 @@ const login = async (req, res) => {
       return res.status(401).json({ error: "Неверный email или пароль" });
     } else console.log(validPassword);
 
-    // Генерируем токен
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      JWT_SECRET,
-      { expiresIn: "7d" },
-    );
+    const accessToken = signAccessToken(user);
+    const refreshToken = signRefreshToken(user);
 
     // Убираем пароль из ответа
     delete user.password_hash;
 
     res.json({
       message: "Вход выполнен успешно",
-      token,
+      token: accessToken,
+      accessToken,
+      refreshToken,
       user,
     });
   } catch (error) {
     console.error("Ошибка при входе:", error);
     res.status(500).json({ error: "Ошибка сервера" });
+  }
+};
+
+const refresh = async (req, res) => {
+  try {
+    const refreshToken = req.body?.refreshToken;
+    if (!refreshToken) {
+      return res.status(401).json({ error: "Refresh token отсутствует" });
+    }
+
+    const payload = jwt.verify(refreshToken, JWT_SECRET);
+    if (!payload || payload.type !== "refresh") {
+      return res.status(401).json({ error: "Недействительный refresh token" });
+    }
+
+    const userResult = await pool.query(
+      "SELECT id, email, role FROM users WHERE id = $1",
+      [payload.id],
+    );
+    if (userResult.rows.length === 0) {
+      return res.status(401).json({ error: "Пользователь не найден" });
+    }
+
+    const user = userResult.rows[0];
+    const accessToken = signAccessToken(user);
+    const rotatedRefreshToken = signRefreshToken(user);
+
+    res.json({
+      accessToken,
+      token: accessToken,
+      refreshToken: rotatedRefreshToken,
+    });
+  } catch (error) {
+    return res.status(401).json({ error: "Refresh token просрочен или недействителен" });
   }
 };
 
@@ -281,6 +325,7 @@ module.exports = {
   validateUpdateProfile,
   register,
   login,
+  refresh,
   getProfile,
   updateProfile,
 };

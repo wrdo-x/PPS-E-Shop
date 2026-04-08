@@ -10,6 +10,7 @@ router.post(
   authController.register,
 );
 router.post("/login", authController.login);
+router.post("/refresh", authController.refresh);
 
 // Защищенные маршруты (требуют авторизации)
 router.get("/profile", authenticateToken, authController.getProfile);

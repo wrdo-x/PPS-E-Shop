@@ -1,4 +1,31 @@
 const pool = require("../config/database");
+const { specNumericExpr, specTextExpr } = require("../utils/specificationsSql");
+
+/** Ключи из spec_schema категории и тип поля (для фильтров и сортировки). */
+async function getCategorySpecMeta(categoryId) {
+  const id = Number(categoryId);
+  if (!Number.isFinite(id) || id <= 0) {
+    return { allowed: new Set(), fieldTypes: new Map() };
+  }
+  const r = await pool.query(
+    "SELECT spec_schema FROM categories WHERE id = $1 LIMIT 1",
+    [id],
+  );
+  const fields = Array.isArray(r.rows[0]?.spec_schema?.fields)
+    ? r.rows[0].spec_schema.fields
+    : [];
+  const allowed = new Set();
+  const fieldTypes = new Map();
+  for (const f of fields) {
+    const k = String(f?.key || "").trim();
+    if (!/^[a-zA-Z0-9_]{1,50}$/.test(k)) continue;
+    allowed.add(k);
+    const t =
+      String(f?.type || "").toLowerCase() === "enum" ? "enum" : "number";
+    fieldTypes.set(k, t);
+  }
+  return { allowed, fieldTypes };
+}
 
 // Получить все товары
 const getProducts = async (req, res) => {
@@ -7,6 +34,7 @@ const getProducts = async (req, res) => {
       page = 1,
       limit = 12,
       category,
+      brand,
       minPrice,
       maxPrice,
       sort = "popular",
@@ -43,6 +71,12 @@ const getProducts = async (req, res) => {
       paramIndex++;
     }
 
+    if (brand) {
+      query += ` AND p.brand_id = $${paramIndex}`;
+      queryParams.push(brand);
+      paramIndex++;
+    }
+
     if (minPrice) {
       query += ` AND p.price >= $${paramIndex}`;
       queryParams.push(minPrice);
@@ -55,22 +89,104 @@ const getProducts = async (req, res) => {
       paramIndex++;
     }
 
-    // Сортировка
-    switch (sort) {
-      case "price_asc":
-        query += " ORDER BY p.price ASC";
-        break;
-      case "price_desc":
-        query += " ORDER BY p.price DESC";
-        break;
-      case "rating":
-        query += " ORDER BY p.rating DESC";
-        break;
-      case "newest":
-        query += " ORDER BY p.created_at DESC";
-        break;
-      default: // popular
-        query += " ORDER BY p.review_count DESC";
+    // Schema-driven spec filters: spec_<key>_min / spec_<key>_max / spec_<key>=a,b,c
+    const categoryId = category ? Number(category) : null;
+    const cid =
+      Number.isFinite(categoryId) && categoryId > 0 ? categoryId : null;
+    const { allowed, fieldTypes } = cid
+      ? await getCategorySpecMeta(cid)
+      : { allowed: new Set(), fieldTypes: new Map() };
+
+    for (const [rawKey, rawValue] of Object.entries(req.query || {})) {
+      if (!rawKey.startsWith("spec_")) continue;
+      const value = String(rawValue ?? "").trim();
+      if (!value) continue;
+
+      // spec_<key>_min / spec_<key>_max
+      const m = rawKey.match(/^spec_([a-zA-Z0-9_]{1,50})_(min|max)$/);
+      if (m) {
+        const key = m[1];
+        const kind = m[2];
+        if (!allowed.has(key)) continue;
+        query += ` AND ${specNumericExpr("p", key)} ${kind === "min" ? ">=" : "<="} $${paramIndex}`;
+        queryParams.push(value);
+        paramIndex++;
+        continue;
+      }
+
+      // spec_<key>=значения через запятую: enum — текст, число — по numeric
+      const e = rawKey.match(/^spec_([a-zA-Z0-9_]{1,50})$/);
+      if (e) {
+        const key = e[1];
+        if (!allowed.has(key)) continue;
+        const parts = value
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 30);
+        if (!parts.length) continue;
+        const ft = fieldTypes.get(key) || "number";
+        if (ft === "enum") {
+          if (parts.length === 1) {
+            query += ` AND ${specTextExpr("p", key)} = $${paramIndex}`;
+            queryParams.push(parts[0]);
+            paramIndex++;
+          } else {
+            query += ` AND ${specTextExpr("p", key)} = ANY($${paramIndex})`;
+            queryParams.push(parts);
+            paramIndex++;
+          }
+        } else {
+          const nums = parts
+            .map((p) => Number(p))
+            .filter((n) => Number.isFinite(n));
+          if (!nums.length) continue;
+          if (nums.length === 1) {
+            query += ` AND ${specNumericExpr("p", key)} = $${paramIndex}`;
+            queryParams.push(nums[0]);
+            paramIndex++;
+          } else {
+            query += ` AND ${specNumericExpr("p", key)} = ANY($${paramIndex}::numeric[])`;
+            queryParams.push(nums);
+            paramIndex++;
+          }
+        }
+      }
+    }
+
+    // Сортировка: базовая или по полю схемы spec_<key>_asc|desc (нужна выбранная категория)
+    const sortStr = String(sort || "popular");
+    const specSortM = sortStr.match(/^spec_([a-zA-Z0-9_]{1,50})_(asc|desc)$/);
+    let specOrder = null;
+    if (specSortM && cid && allowed.has(specSortM[1])) {
+      const sk = specSortM[1];
+      const dir = specSortM[2] === "asc" ? "ASC" : "DESC";
+      const ft = fieldTypes.get(sk) || "number";
+      specOrder =
+        ft === "enum"
+          ? `${specTextExpr("p", sk)} ${dir} NULLS LAST`
+          : `${specNumericExpr("p", sk)} ${dir} NULLS LAST`;
+    }
+
+    if (specOrder) {
+      query += ` ORDER BY ${specOrder}, p.id ASC`;
+    } else {
+      switch (sortStr) {
+        case "price_asc":
+          query += " ORDER BY p.price ASC, p.id ASC";
+          break;
+        case "price_desc":
+          query += " ORDER BY p.price DESC, p.id ASC";
+          break;
+        case "rating":
+          query += " ORDER BY p.rating DESC, p.id ASC";
+          break;
+        case "newest":
+          query += " ORDER BY p.created_at DESC, p.id ASC";
+          break;
+        default:
+          query += " ORDER BY p.review_count DESC, p.id ASC";
+      }
     }
 
     // Пагинация
@@ -80,10 +196,85 @@ const getProducts = async (req, res) => {
     // Получаем товары
     const productsResult = await pool.query(query, queryParams);
 
-    // Получаем общее количество товаров
-    let countQuery = "SELECT COUNT(*) FROM products WHERE is_active = true";
-    const countResult = await pool.query(countQuery);
-    const totalItems = parseInt(countResult.rows[0].count);
+    // Получаем общее количество товаров (с учётом фильтров)
+    let countQuery = `
+      SELECT COUNT(*)::int AS c
+      FROM products p
+      WHERE 1=1
+    `;
+    const countParams = [];
+    let ci = 1;
+    if (!includeInactive || includeInactive === "false") {
+      countQuery += ` AND p.is_active = true`;
+    }
+    if (category) {
+      countQuery += ` AND p.category_id = $${ci++}`;
+      countParams.push(category);
+    }
+    if (brand) {
+      countQuery += ` AND p.brand_id = $${ci++}`;
+      countParams.push(brand);
+    }
+    if (minPrice) {
+      countQuery += ` AND p.price >= $${ci++}`;
+      countParams.push(minPrice);
+    }
+    if (maxPrice) {
+      countQuery += ` AND p.price <= $${ci++}`;
+      countParams.push(maxPrice);
+    }
+    for (const [rawKey, rawValue] of Object.entries(req.query || {})) {
+      if (!rawKey.startsWith("spec_")) continue;
+      const value = String(rawValue ?? "").trim();
+      if (!value) continue;
+
+      const m = rawKey.match(/^spec_([a-zA-Z0-9_]{1,50})_(min|max)$/);
+      if (m) {
+        const key = m[1];
+        const kind = m[2];
+        if (!allowed.has(key)) continue;
+        countQuery += ` AND ${specNumericExpr("p", key)} ${kind === "min" ? ">=" : "<="} $${ci++}`;
+        countParams.push(value);
+        continue;
+      }
+
+      const e = rawKey.match(/^spec_([a-zA-Z0-9_]{1,50})$/);
+      if (e) {
+        const key = e[1];
+        if (!allowed.has(key)) continue;
+        const parts = value
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 30);
+        if (!parts.length) continue;
+        const ft = fieldTypes.get(key) || "number";
+        if (ft === "enum") {
+          if (parts.length === 1) {
+            countQuery += ` AND ${specTextExpr("p", key)} = $${ci++}`;
+            countParams.push(parts[0]);
+          } else {
+            countQuery += ` AND ${specTextExpr("p", key)} = ANY($${ci++})`;
+            countParams.push(parts);
+          }
+        } else {
+          const nums = parts
+            .map((p) => Number(p))
+            .filter((n) => Number.isFinite(n));
+          if (!nums.length) continue;
+          if (nums.length === 1) {
+            countQuery += ` AND ${specNumericExpr("p", key)} = $${ci++}`;
+            countParams.push(nums[0]);
+          } else {
+            countQuery += ` AND ${specNumericExpr("p", key)} = ANY($${ci++}::numeric[])`;
+            countParams.push(nums);
+          }
+        }
+      }
+    }
+
+    const countResult = await pool.query(countQuery, countParams);
+    const totalItems = parseInt(countResult.rows[0]?.c, 10) || 0;
 
     res.json({
       products: productsResult.rows,
@@ -161,6 +352,7 @@ const getProductById = async (req, res) => {
       SELECT 
         p.*,
         c.name as category_name,
+        c.spec_schema as category_spec_schema,
         b.name as brand_name,
         COALESCE(
           (

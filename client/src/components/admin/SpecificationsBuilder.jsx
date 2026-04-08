@@ -97,10 +97,11 @@ const SpecificationsBuilder = ({ sections, onChange }) => {
   return (
     <div className={styles.builder}>
       <p className={styles.hint}>
-        Добавляйте блоки с заголовком (например, «Процессор», «Память»). В
-        каждом блоке укажите параметр и его значение. При сохранении товара
-        ключи автоматически получают заглавную первую букву (ax → Ax). Можно
-        вставить готовый JSON кнопкой «Передать как JSON».
+        Добавляйте блоки с заголовком (например, «Комплектация», «Экран»). В
+        каждом блоке укажите параметр и значение. При сохранении товара ключи
+        автоматически получают заглавную первую букву (ax → Ax), кроме
+        латинских технических ключей. Можно вставить готовый JSON кнопкой
+        «Передать как JSON».
       </p>
 
       {jsonOpen && (
@@ -188,6 +189,7 @@ const SpecificationsBuilder = ({ sections, onChange }) => {
               type="button"
               className={styles.removeSectionBtn}
               onClick={() => removeSection(section.id)}
+              title="Удалить блок"
             >
               Удалить блок
             </button>
