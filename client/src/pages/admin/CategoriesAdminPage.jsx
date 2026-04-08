@@ -5,6 +5,15 @@ import api from "../../services/api";
 import styles from "./CategoriesAdminPage.module.css";
 import adminStyles from "./Admin.module.css";
 
+const makeSchemaFieldRow = (field = {}) => ({
+  _id: `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+  key: String(field?.key || "").trim(),
+  label: String(field?.label || "").trim(),
+  type: field?.type === "enum" ? "enum" : "number",
+  filter: field?.filter === "multi" ? "multi" : "range",
+  required: !!field?.required,
+});
+
 const CategoriesAdminPage = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -134,15 +143,7 @@ const CategoriesAdminPage = () => {
         : emptySchema;
     setSchemaText(JSON.stringify(base, null, 2));
     const fields = Array.isArray(base?.fields) ? base.fields : [];
-    setSchemaFields(
-      fields.map((f) => ({
-        key: String(f?.key || "").trim(),
-        label: String(f?.label || "").trim(),
-        type: f?.type === "enum" ? "enum" : "number",
-        filter: f?.filter === "multi" ? "multi" : "range",
-        required: !!f?.required,
-      })),
-    );
+    setSchemaFields(fields.map((f) => makeSchemaFieldRow(f)));
   };
 
   const closeSchema = () => {
@@ -219,10 +220,7 @@ const CategoriesAdminPage = () => {
 
   const addFieldRow = () => {
     setSchemaFields((prev) => {
-      const next = [
-        ...prev,
-        { key: "", label: "", type: "number", filter: "range", required: false },
-      ];
+      const next = [...prev, makeSchemaFieldRow()];
       const schemaObj = { fields: next.map((f) => ({
         key: String(f.key || "").trim(),
         label: String(f.label || "").trim(),
@@ -501,7 +499,7 @@ const CategoriesAdminPage = () => {
                               </thead>
                               <tbody>
                                 {schemaFields.map((f, idx) => (
-                                  <tr key={`${idx}-${f.key}`}>
+                                  <tr key={f._id || idx}>
                                     <td>
                                       <input
                                         className={styles.cellInput}
