@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import Layout from "../../components/layout/Layout";
+import AdminLayout from "../../components/admin/AdminLayout";
 import api from "../../services/api";
 import styles from "./CategoriesAdminPage.module.css";
 import adminStyles from "./Admin.module.css";
@@ -33,7 +33,6 @@ const CategoriesAdminPage = () => {
   const [brandsJson, setBrandsJson] = useState("");
   const [importBusy, setImportBusy] = useState(false);
   const [schemaOpenId, setSchemaOpenId] = useState(null);
-  const [schemaText, setSchemaText] = useState("");
   const [schemaError, setSchemaError] = useState("");
   const [schemaSaving, setSchemaSaving] = useState(false);
   const [schemaFields, setSchemaFields] = useState([]);
@@ -141,14 +140,12 @@ const CategoriesAdminPage = () => {
       cat?.spec_schema != null && typeof cat.spec_schema === "object"
         ? cat.spec_schema
         : emptySchema;
-    setSchemaText(JSON.stringify(base, null, 2));
     const fields = Array.isArray(base?.fields) ? base.fields : [];
     setSchemaFields(fields.map((f) => makeSchemaFieldRow(f)));
   };
 
   const closeSchema = () => {
     setSchemaOpenId(null);
-    setSchemaText("");
     setSchemaError("");
     setSchemaFields([]);
   };
@@ -205,47 +202,16 @@ const CategoriesAdminPage = () => {
     setSchemaFields((prev) => {
       const next = [...prev];
       next[index] = { ...next[index], ...patch };
-      // sync JSON preview for advanced users
-      const schemaObj = { fields: next.map((f) => ({
-        key: String(f.key || "").trim(),
-        label: String(f.label || "").trim(),
-        type: f.type === "enum" ? "enum" : "number",
-        filter: (f.type === "enum" ? "multi" : "range"),
-        required: !!f.required,
-      })) };
-      setSchemaText(JSON.stringify(schemaObj, null, 2));
       return next;
     });
   };
 
   const addFieldRow = () => {
-    setSchemaFields((prev) => {
-      const next = [...prev, makeSchemaFieldRow()];
-      const schemaObj = { fields: next.map((f) => ({
-        key: String(f.key || "").trim(),
-        label: String(f.label || "").trim(),
-        type: f.type === "enum" ? "enum" : "number",
-        filter: (f.type === "enum" ? "multi" : "range"),
-        required: !!f.required,
-      })) };
-      setSchemaText(JSON.stringify(schemaObj, null, 2));
-      return next;
-    });
+    setSchemaFields((prev) => [...prev, makeSchemaFieldRow()]);
   };
 
   const removeFieldRow = (index) => {
-    setSchemaFields((prev) => {
-      const next = prev.filter((_, i) => i !== index);
-      const schemaObj = { fields: next.map((f) => ({
-        key: String(f.key || "").trim(),
-        label: String(f.label || "").trim(),
-        type: f.type === "enum" ? "enum" : "number",
-        filter: (f.type === "enum" ? "multi" : "range"),
-        required: !!f.required,
-      })) };
-      setSchemaText(JSON.stringify(schemaObj, null, 2));
-      return next;
-    });
+    setSchemaFields((prev) => prev.filter((_, i) => i !== index));
   };
 
   const deleteBrand = async (id) => {
@@ -321,26 +287,15 @@ const CategoriesAdminPage = () => {
 
   if (loading) {
     return (
-      <Layout>
+      <AdminLayout>
         <div className={adminStyles.loading}>Загрузка...</div>
-      </Layout>
+      </AdminLayout>
     );
   }
 
   return (
-    <Layout>
-      <div className={adminStyles.adminContainer}>
+    <AdminLayout>
         <h1 className={adminStyles.adminTitle}>Категории и бренды</h1>
-
-        <p className={styles.backLink}>
-          <button
-            type="button"
-            className={styles.linkBtn}
-            onClick={() => navigate("/admin")}
-          >
-            ← К панели администратора
-          </button>
-        </p>
 
         {error && <div className={adminStyles.error}>{error}</div>}
         {success && <div className={adminStyles.success}>{success}</div>}
@@ -429,7 +384,7 @@ const CategoriesAdminPage = () => {
                 filteredCategories.map((c) => (
                   <li key={c.id}>
                     <div className={styles.listItem}>
-                      <span>
+                      <span className={styles.itemName} title={c.name}>
                         <strong>{c.name}</strong>
                         {c.slug && (
                           <span className={styles.muted}> · {c.slug}</span>
@@ -679,7 +634,7 @@ const CategoriesAdminPage = () => {
               ) : (
                 filteredBrands.map((b) => (
                   <li key={b.id} className={styles.listItem}>
-                    <span>
+                    <span className={styles.itemName} title={`${b.name}${b.country ? ` · ${b.country}` : ""}`}>
                       <strong>{b.name}</strong>
                       {b.country && (
                         <span className={styles.muted}> · {b.country}</span>
@@ -699,8 +654,7 @@ const CategoriesAdminPage = () => {
             </ul>
           </section>
         </div>
-      </div>
-    </Layout>
+    </AdminLayout>
   );
 };
 

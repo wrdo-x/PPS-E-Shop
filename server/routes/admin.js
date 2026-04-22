@@ -3,6 +3,7 @@ const router = express.Router();
 const adminController = require("../controllers/adminController");
 const catalogAdminController = require("../controllers/catalogAdminController");
 const productController = require("../controllers/productController");
+const heroController = require("../controllers/heroController");
 const { authenticateToken, authorizeAdmin } = require("../middleware/auth");
 const upload = require("../middleware/upload");
 
@@ -69,6 +70,11 @@ router.put(
 // Управление заказами
 router.get("/orders", adminController.getOrders);
 router.put("/orders/:id/status", adminController.updateOrderStatus);
+
+// Hero banner (кастомные слайды)
+router.get("/hero/slides", heroController.getHeroSlidesAdmin);
+router.post("/hero/slides", upload.single("image"), heroController.addHeroCustomSlide);
+router.delete("/hero/slides/:id", heroController.deleteHeroCustomSlide);
 
 router.post(
   "/products/:id/images",

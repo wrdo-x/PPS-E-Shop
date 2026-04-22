@@ -457,10 +457,174 @@ const getFeaturedProducts = async (req, res) => {
   }
 };
 
+const getProductReviews = async (req, res) => {
+  try {
+    const productId = Number(req.params.id);
+    if (!Number.isFinite(productId) || productId <= 0) {
+      return res.status(400).json({ error: "Некорректный id товара" });
+    }
+
+    const result = await pool.query(
+      `SELECT
+         r.id,
+         r.product_id,
+         r.user_id,
+         r.rating,
+         r.comment,
+         r.created_at,
+         u.first_name,
+         u.last_name
+       FROM reviews r
+       JOIN users u ON u.id = r.user_id
+       WHERE r.product_id = $1
+       ORDER BY r.created_at DESC`,
+      [productId],
+    );
+
+    return res.json({ reviews: result.rows });
+  } catch (error) {
+    console.error("Ошибка при получении отзывов товара:", error);
+    return res.status(500).json({ error: "Ошибка сервера" });
+  }
+};
+
+const addProductReview = async (req, res) => {
+  try {
+    const productId = Number(req.params.id);
+    const userId = Number(req.user?.id);
+    const ratingNum = Number(req.body?.rating);
+    const comment = String(req.body?.comment || "").trim();
+
+    if (!Number.isFinite(productId) || productId <= 0) {
+      return res.status(400).json({ error: "Некорректный id товара" });
+    }
+    if (!Number.isFinite(userId) || userId <= 0) {
+      return res.status(401).json({ error: "Требуется авторизация" });
+    }
+    if (!Number.isFinite(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+      return res.status(400).json({ error: "Оценка должна быть от 1 до 5" });
+    }
+    if (!comment) {
+      return res.status(400).json({ error: "Текст отзыва обязателен" });
+    }
+
+    const productCheck = await pool.query(
+      "SELECT id FROM products WHERE id = $1 AND is_active = true LIMIT 1",
+      [productId],
+    );
+    if (!productCheck.rows.length) {
+      return res.status(404).json({ error: "Товар не найден" });
+    }
+
+    const existing = await pool.query(
+      "SELECT id FROM reviews WHERE product_id = $1 AND user_id = $2 LIMIT 1",
+      [productId, userId],
+    );
+    if (existing.rows.length) {
+      return res
+        .status(409)
+        .json({ error: "Вы уже оставили отзыв. Используйте редактирование." });
+    }
+
+    const inserted = await pool.query(
+      `INSERT INTO reviews (product_id, user_id, rating, comment)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, product_id, user_id, rating, comment, created_at`,
+      [productId, userId, ratingNum, comment],
+    );
+
+    await pool.query(
+      `UPDATE products p
+       SET review_count = COALESCE(t.cnt, 0),
+           rating = COALESCE(t.avg_rating, 0)
+       FROM (
+         SELECT product_id,
+                COUNT(*)::int AS cnt,
+                ROUND(AVG(rating)::numeric, 2) AS avg_rating
+         FROM reviews
+         WHERE product_id = $1
+         GROUP BY product_id
+       ) t
+       WHERE p.id = t.product_id`,
+      [productId],
+    );
+
+    return res.status(201).json({ review: inserted.rows[0] });
+  } catch (error) {
+    console.error("Ошибка при добавлении отзыва:", error);
+    return res.status(500).json({ error: "Ошибка сервера" });
+  }
+};
+
+const updateProductReview = async (req, res) => {
+  try {
+    const productId = Number(req.params.id);
+    const reviewId = Number(req.params.reviewId);
+    const userId = Number(req.user?.id);
+    const ratingNum = Number(req.body?.rating);
+    const comment = String(req.body?.comment || "").trim();
+
+    if (!Number.isFinite(productId) || productId <= 0) {
+      return res.status(400).json({ error: "Некорректный id товара" });
+    }
+    if (!Number.isFinite(reviewId) || reviewId <= 0) {
+      return res.status(400).json({ error: "Некорректный id отзыва" });
+    }
+    if (!Number.isFinite(userId) || userId <= 0) {
+      return res.status(401).json({ error: "Требуется авторизация" });
+    }
+    if (!Number.isFinite(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+      return res.status(400).json({ error: "Оценка должна быть от 1 до 5" });
+    }
+    if (!comment) {
+      return res.status(400).json({ error: "Текст отзыва обязателен" });
+    }
+
+    const updated = await pool.query(
+      `UPDATE reviews
+       SET rating = $1,
+           comment = $2
+       WHERE id = $3
+         AND product_id = $4
+         AND user_id = $5
+       RETURNING id, product_id, user_id, rating, comment, created_at`,
+      [ratingNum, comment, reviewId, productId, userId],
+    );
+
+    if (!updated.rows.length) {
+      return res.status(404).json({ error: "Отзыв не найден или недоступен" });
+    }
+
+    await pool.query(
+      `UPDATE products p
+       SET review_count = COALESCE(t.cnt, 0),
+           rating = COALESCE(t.avg_rating, 0)
+       FROM (
+         SELECT product_id,
+                COUNT(*)::int AS cnt,
+                ROUND(AVG(rating)::numeric, 2) AS avg_rating
+         FROM reviews
+         WHERE product_id = $1
+         GROUP BY product_id
+       ) t
+       WHERE p.id = t.product_id`,
+      [productId],
+    );
+
+    return res.json({ review: updated.rows[0] });
+  } catch (error) {
+    console.error("Ошибка при редактировании отзыва:", error);
+    return res.status(500).json({ error: "Ошибка сервера" });
+  }
+};
+
 module.exports = {
   getProducts,
   getProductById,
   searchProducts,
   getFeaturedProducts,
   validateCartStock,
+  getProductReviews,
+  addProductReview,
+  updateProductReview,
 };

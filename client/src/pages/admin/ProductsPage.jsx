@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import Layout from "../../components/layout/Layout";
-import ConfirmDialog from "../../components/admin/ConfirmDialog";
+import AdminLayout from "../../components/admin/AdminLayout";
 import { getImageUrl, handleImageError } from "../../utils/imageHelper"; // Импортируем хелперы
 import styles from "./Admin.module.css";
 import useSubmitProtection from "../../hooks/useSubmitProtection";
@@ -31,9 +30,7 @@ const ProductsPage = () => {
   const [brands, setBrands] = useState([]);
 
   // Для диалога удаления
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [deleteType, setDeleteType] = useState("soft");
+  const [productModal, setProductModal] = useState(null);
 
   const deleteProduct = async (productId, type) => {
     const endpoint =
@@ -44,7 +41,6 @@ const ProductsPage = () => {
 
     setSuccess(`Товар удален`);
     await fetchProducts();
-    setDialogOpen(false);
     setTimeout(() => setSuccess(""), 3000);
   };
 
@@ -164,27 +160,82 @@ const ProductsPage = () => {
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
 
-  const handleDeleteClick = (product, type) => {
-    setSelectedProduct(product);
-    setDeleteType(type);
-    setDialogOpen(true);
-  };
-
-  const handleDeleteConfirm = async () => {
-    if (!selectedProduct) return;
-    await execute(selectedProduct.id, deleteType);
-  };
-
   const handleRestore = async (id) => {
     try {
       await api.put(`/admin/products/${id}/restore`);
 
-      setSuccess(`✅ Товар восстановлен`);
+      setSuccess(`Товар восстановлен`);
       await fetchProducts();
       setTimeout(() => setSuccess(""), 3000);
     } catch (err) {
       setError(err.message);
       setTimeout(() => setError(""), 3000);
+    }
+  };
+
+  const brandsById = useMemo(() => {
+    const map = new Map();
+    brands.forEach((b) => {
+      map.set(Number(b.id), b.name);
+    });
+    return map;
+  }, [brands]);
+
+  const categoriesById = useMemo(() => {
+    const map = new Map();
+    categories.forEach((c) => {
+      map.set(Number(c.id), c.name);
+    });
+    return map;
+  }, [categories]);
+
+  const resolveBrandName = useCallback(
+    (product) =>
+      product?.brand_name ||
+      product?.brand?.name ||
+      product?.brand?.title ||
+      brandsById.get(Number(product?.brand_id)) ||
+      "—",
+    [brandsById],
+  );
+
+  const resolveCategoryName = useCallback(
+    (product) =>
+      product?.category_name ||
+      product?.category?.name ||
+      categoriesById.get(Number(product?.category_id)) ||
+      "—",
+    [categoriesById],
+  );
+
+  const openProductModal = (product) => setProductModal(product);
+  const closeProductModal = () => setProductModal(null);
+
+  const handleProductAction = async (product, action) => {
+    if (!product?.id) return;
+    if (action === "edit") {
+      navigate(`/admin/products/edit/${product.id}`);
+      return;
+    }
+    if (action === "restore") {
+      await handleRestore(product.id);
+      closeProductModal();
+      return;
+    }
+    if (action === "soft-delete") {
+      const ok = window.confirm(`Переместить товар "${product.name}" в корзину?`);
+      if (!ok) return;
+      await execute(product.id, "soft");
+      closeProductModal();
+      return;
+    }
+    if (action === "hard-delete") {
+      const ok = window.confirm(
+        `Полностью удалить товар "${product.name}"? Это действие нельзя отменить.`,
+      );
+      if (!ok) return;
+      await execute(product.id, "hard");
+      closeProductModal();
     }
   };
 
@@ -196,16 +247,16 @@ const ProductsPage = () => {
     setSortBy("id_desc");
   };
 
-  if (loading)
+  if (loading) {
     return (
-      <Layout>
+      <AdminLayout>
         <div className={styles.loading}>Загрузка...</div>
-      </Layout>
+      </AdminLayout>
     );
+  }
 
   return (
-    <Layout>
-      <div className={styles.adminContainer}>
+    <AdminLayout>
         <div className={styles.header}>
           <h1 className={styles.adminTitle}>Управление товарами</h1>
           <button
@@ -224,7 +275,7 @@ const ProductsPage = () => {
           <div className={styles.searchBox}>
             <input
               type="text"
-              placeholder="🔍 Поиск по названию, описанию или ID..."
+              placeholder="Поиск по названию, описанию или ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className={styles.searchInput}
@@ -291,7 +342,7 @@ const ProductsPage = () => {
               className={styles.resetButton}
               title="Сбросить фильтры"
             >
-              🔄 Сброс
+              Сброс
             </button>
           </div>
 
@@ -332,7 +383,7 @@ const ProductsPage = () => {
                 <th>Цена</th>
                 <th>Наличие</th>
                 <th>Статус</th>
-                <th>Действия</th>
+                <th aria-label="Подробнее"></th>
               </tr>
             </thead>
             <tbody>
@@ -340,7 +391,16 @@ const ProductsPage = () => {
                 paginatedProducts.map((product) => (
                   <tr
                     key={product.id}
-                    className={!product.is_active ? styles.inactiveRow : ""}
+                    className={`${!product.is_active ? styles.inactiveRow : ""} ${styles.clickableRow}`}
+                    onClick={() => openProductModal(product)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openProductModal(product);
+                      }
+                    }}
                   >
                     <td>{product.id}</td>
                     <td>
@@ -352,11 +412,15 @@ const ProductsPage = () => {
                         loading="lazy"
                       />
                     </td>
-                    <td className={styles.productNameCell}>
+                    <td className={styles.productNameCell} title={product.name}>
                       {product.name}
                     </td>
-                    <td>{product.category_name || "—"}</td>
-                    <td>{product.brand_name || "—"}</td>
+                    <td title={resolveCategoryName(product)}>
+                      <span className={styles.truncateCell}>{resolveCategoryName(product)}</span>
+                    </td>
+                    <td title={resolveBrandName(product)}>
+                      <span className={styles.truncateCell}>{resolveBrandName(product)}</span>
+                    </td>
                     <td className={styles.priceCell}>
                       {product.price?.toLocaleString()} ₽
                       {product.old_price && (
@@ -385,57 +449,7 @@ const ProductsPage = () => {
                         {product.is_active ? "Активен" : "В корзине"}
                       </span>
                     </td>
-                    <td className={styles.actionsCell}>
-                      <div className={styles.actionsRow}>
-                        <button
-                          className={styles.editButton}
-                          onClick={() =>
-                            navigate(`/admin/products/edit/${product.id}`)
-                          }
-                          title="Редактировать"
-                        >
-                          🖊️
-                        </button>
-
-                        {product.is_active ? (
-                          <>
-                            <button
-                              className={styles.deleteButton}
-                              onClick={() => handleDeleteClick(product, "soft")}
-                            >
-                              ❄️
-                            </button>
-                            <button
-                              className={styles.hardDeleteButton}
-                              onClick={() => handleDeleteClick(product, "hard")}
-                              disabled={isSubmitting}
-                              title="Полностью удалить"
-                            >
-                              🗑️
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              className={styles.restoreButton}
-                              onClick={() => handleRestore(product.id)}
-                              disabled={isSubmitting}
-                              title="Восстановить"
-                            >
-                              ↩️
-                            </button>
-                            <button
-                              className={styles.hardDeleteButton}
-                              onClick={() => handleDeleteClick(product, "hard")}
-                              disabled={isSubmitting}
-                              title="Удалить навсегда"
-                            >
-                              🗑️
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+                    <td className={styles.actionsCell}></td>
                   </tr>
                 ))
               ) : (
@@ -498,22 +512,72 @@ const ProductsPage = () => {
           </div>
         )}
 
-        <ConfirmDialog
-          isOpen={dialogOpen}
-          onClose={() => setDialogOpen(false)}
-          onConfirm={handleDeleteConfirm}
-          title={
-            deleteType === "hard" ? "Полное удаление" : "Переместить в корзину"
-          }
-          message={
-            deleteType === "hard"
-              ? `Вы уверены, что хотите полностью удалить товар "${selectedProduct?.name}"? Это действие нельзя отменить.`
-              : `Переместить товар "${selectedProduct?.name}" в корзину? Его можно будет восстановить позже.`
-          }
-          danger={deleteType === "hard"}
-        />
-      </div>
-    </Layout>
+        {productModal && (
+          <div className={styles.entityModalOverlay} onClick={closeProductModal}>
+            <div
+              className={styles.entityModal}
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+            >
+              <div className={styles.entityModalHeader}>
+                <h3 className={styles.entityModalTitle}>Товар #{productModal.id}</h3>
+                <button type="button" className={styles.closeBtn} onClick={closeProductModal}>
+                  Закрыть
+                </button>
+              </div>
+              <div className={styles.entityProductGrid}>
+                <img
+                  src={getImageUrl(productModal.image)}
+                  alt={productModal.name}
+                  className={styles.entityProductImage}
+                  onError={handleImageError}
+                />
+                <div className={styles.entityDetails}>
+                  <div><strong>Название:</strong> {productModal.name}</div>
+                  <div><strong>Категория:</strong> {resolveCategoryName(productModal)}</div>
+                  <div><strong>Бренд:</strong> {resolveBrandName(productModal)}</div>
+                  <div><strong>Цена:</strong> {Number(productModal.price || 0).toLocaleString("ru-RU")} ₽</div>
+                  <div><strong>Наличие:</strong> {productModal.quantity || 0} шт.</div>
+                  <div><strong>Статус:</strong> {productModal.is_active ? "Активен" : "В корзине"}</div>
+                </div>
+              </div>
+              <div className={styles.entityModalActions}>
+                <button type="button" className="btn btn-outline" onClick={() => handleProductAction(productModal, "edit")}>
+                  Редактировать
+                </button>
+                {productModal.is_active ? (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    disabled={isSubmitting}
+                    onClick={() => handleProductAction(productModal, "soft-delete")}
+                  >
+                    Заморозить
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    disabled={isSubmitting}
+                    onClick={() => handleProductAction(productModal, "restore")}
+                  >
+                    Восстановить
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={isSubmitting}
+                  onClick={() => handleProductAction(productModal, "hard-delete")}
+                >
+                  Удалить
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+    </AdminLayout>
   );
 };
 

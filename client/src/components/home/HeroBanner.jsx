@@ -1,46 +1,46 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
+import api from "../../services/api";
+import { getImageUrl, handleImageError } from "../../utils/imageHelper";
 import styles from "./HeroBanner.module.css";
-
-const banners = [
-  {
-    id: 1,
-    title: "Скидки на смартфоны",
-    subtitle: "до 30%",
-    description: "На флагманские модели Samsung и iPhone",
-    image: "https://via.placeholder.com/1200x400/3498db/ffffff?text=Смартфоны",
-    color: "#3498db",
-    link: "/category/smartphones",
-  },
-  {
-    id: 2,
-    title: "Ноутбуки для работы и учебы",
-    subtitle: "Выгода до 25%",
-    description: "MacBook, Dell, HP и другие бренды",
-    image: "https://via.placeholder.com/1200x400/27ae60/ffffff?text=Ноутбуки",
-    color: "#27ae60",
-    link: "/category/laptops",
-  },
-  {
-    id: 3,
-    title: "Аксессуары в подарок",
-    subtitle: "При покупке от 5000₽",
-    description: "Наушники, чехлы, зарядные устройства",
-    image: "https://via.placeholder.com/1200x400/e74c3c/ffffff?text=Аксессуары",
-    color: "#e74c3c",
-    link: "/category/accessories",
-  },
-];
 
 const HeroBanner = () => {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [banners, setBanners] = useState([]);
 
   useEffect(() => {
+    const load = async () => {
+      try {
+        const data = await api.getHeroSlides();
+        setBanners(Array.isArray(data?.slides) ? data.slides : []);
+      } catch {
+        setBanners([]);
+      }
+    };
+    load();
+  }, []);
+
+  useEffect(() => {
+    if (!banners.length) return undefined;
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % banners.length);
-    }, 5000);
+    }, 6000);
     return () => clearInterval(timer);
-  }, []);
+  }, [banners]);
+
+  useEffect(() => {
+    setCurrentSlide(0);
+  }, [banners.length]);
+
+  const go = useCallback(
+    (delta) => {
+      if (!banners.length) return;
+      setCurrentSlide((prev) => (prev + delta + banners.length) % banners.length);
+    },
+    [banners.length],
+  );
+
+  if (!banners.length) return null;
 
   return (
     <div className={styles.hero}>
@@ -50,39 +50,69 @@ const HeroBanner = () => {
             key={banner.id}
             className={`${styles.slide} ${index === currentSlide ? styles.active : ""}`}
             style={{ backgroundColor: banner.color }}
+            aria-hidden={index !== currentSlide}
           >
-            <div className="container">
-              <div className={styles.slideContent}>
-                <div className={styles.slideInfo}>
-                  <h2 className={styles.slideTitle}>
-                    {banner.title}
-                    <span className={styles.slideSubtitle}>
-                      {banner.subtitle}
+            <div className={styles.slideInner}>
+              <div className={styles.slideOverlay} aria-hidden />
+              <div className="container">
+                <div className={styles.slideContent}>
+                  <div className={styles.slideInfo}>
+                    <span className={styles.slideEyebrow}>
+                      {banner.kind === "popular" ? "Хит продаж" : "Акция"}
                     </span>
-                  </h2>
-                  <p className={styles.slideDescription}>
-                    {banner.description}
-                  </p>
-                  <Link to={banner.link} className={styles.slideButton}>
-                    Смотреть товары →
-                  </Link>
-                </div>
-                <div className={styles.slideImage}>
-                  <img src={banner.image} alt={banner.title} />
+                    <h2 className={styles.slideTitle}>
+                      {banner.title}
+                      {banner.subtitle ? (
+                        <span className={styles.slideSubtitle}>{banner.subtitle}</span>
+                      ) : null}
+                    </h2>
+                    {banner.description ? (
+                      <p className={styles.slideDescription}>{banner.description}</p>
+                    ) : null}
+                    <Link to={banner.link || "/catalog"} className={styles.slideButton}>
+                      Смотреть →
+                    </Link>
+                  </div>
+                  <div className={styles.slideImage}>
+                    <img
+                      src={getImageUrl(banner.image)}
+                      alt=""
+                      onError={handleImageError}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         ))}
+
+        <button
+          type="button"
+          className={`${styles.navBtn} ${styles.navPrev}`}
+          onClick={() => go(-1)}
+          aria-label="Предыдущий слайд"
+        >
+          ‹
+        </button>
+        <button
+          type="button"
+          className={`${styles.navBtn} ${styles.navNext}`}
+          onClick={() => go(1)}
+          aria-label="Следующий слайд"
+        >
+          ›
+        </button>
       </div>
 
-      {/* Индикаторы слайдов */}
       <div className={styles.indicators}>
         {banners.map((_, index) => (
           <button
             key={index}
+            type="button"
             className={`${styles.indicator} ${index === currentSlide ? styles.active : ""}`}
             onClick={() => setCurrentSlide(index)}
+            aria-label={`Слайд ${index + 1}`}
+            aria-current={index === currentSlide ? "true" : undefined}
           />
         ))}
       </div>

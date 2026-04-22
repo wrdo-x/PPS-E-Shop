@@ -20,5 +20,7 @@ router.put(
   authController.validateUpdateProfile,
   authController.updateProfile,
 );
+router.put("/orders/:id/cancel", authenticateToken, authController.cancelOwnOrder);
+router.put("/orders/:id/edit", authenticateToken, authController.editOwnOrder);
 
 module.exports = router;

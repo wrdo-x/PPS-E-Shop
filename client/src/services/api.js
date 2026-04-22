@@ -150,6 +150,15 @@ class ApiService {
   getProductById(id) {
     return this.get(`/products/${id}`);
   }
+  getProductReviews(id) {
+    return this.get(`/products/${id}/reviews`);
+  }
+  addProductReview(id, payload) {
+    return this.post(`/products/${id}/reviews`, payload);
+  }
+  updateProductReview(id, reviewId, payload) {
+    return this.put(`/products/${id}/reviews/${reviewId}`, payload);
+  }
 
   createYooPayment(payload) {
     return this.post("/payments/create", payload);
@@ -157,6 +166,38 @@ class ApiService {
 
   getOrderPaymentStatus(orderNumber) {
     return this.get(`/payments/status/${encodeURIComponent(orderNumber)}`);
+  }
+
+  cancelOwnOrder(orderId) {
+    return this.put(`/auth/orders/${orderId}/cancel`, {});
+  }
+
+  editOwnOrder(orderId, payload) {
+    return this.put(`/auth/orders/${orderId}/edit`, payload);
+  }
+
+  getAdminOrders(params = {}) {
+    return this.get("/admin/orders", { params });
+  }
+
+  updateAdminOrderStatus(orderId, status) {
+    return this.put(`/admin/orders/${orderId}/status`, { status });
+  }
+
+  getHeroSlides() {
+    return this.get("/hero/slides");
+  }
+
+  getAdminHeroSlides() {
+    return this.get("/admin/hero/slides");
+  }
+
+  addAdminHeroSlide(formData) {
+    return this.post("/admin/hero/slides", formData);
+  }
+
+  deleteAdminHeroSlide(id) {
+    return this.delete(`/admin/hero/slides/${id}`);
   }
 }
 

@@ -1,15 +1,87 @@
 .adminContainer {
   padding: var(--spacing-xl) 0;
-  max-width: 1200px;
+  max-width: 1360px;
   margin: 0 auto;
 }
 
-.adminTitle {
-  font-size: 2.5rem;
-  margin-bottom: var(--spacing-xl);
-  color: var(--text-primary);
+.adminLayout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
 }
 
+.adminMain {
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.adminTitle {
+  font-size: 1.75rem;
+  margin: 0 0 16px;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+/* Компактный блок статистики на дашборде */
+.statsPanel {
+  background: var(--white);
+  border: 1px solid var(--medium-gray);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.statsPanelTitle {
+  margin: 0 0 12px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.statsCompactGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+  gap: 10px;
+}
+
+.statTile {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, var(--light-gray) 0%, rgba(255, 255, 255, 0.92) 100%);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.statTileValue {
+  font-size: clamp(1rem, 2.5vw, 1.35rem);
+  font-weight: 700;
+  color: var(--primary-color);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statTileValueMoney {
+  font-size: clamp(0.95rem, 2vw, 1.2rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.statTileLabel {
+  margin-top: 6px;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: var(--text-secondary);
+}
+
+/* Старые карточки статистики — оставляем для совместимости, если где-то ещё используются */
 .statsGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -57,16 +129,26 @@
   color: var(--text-primary);
 }
 
+.tableScroll {
+  width: 100%;
+  overflow: visible;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
+  min-width: 0;
+  table-layout: fixed;
 }
 
 .table th,
 .table td {
-  padding: var(--spacing-md);
+  padding: 10px 8px;
   text-align: left;
   border-bottom: 1px solid var(--medium-gray);
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-size: 0.92rem;
 }
 
 .table th {
@@ -238,6 +320,9 @@
 
 /* Адаптивность */
 @media (max-width: 768px) {
+  .adminLayout {
+    grid-template-columns: 1fr;
+  }
   .formGrid {
     grid-template-columns: 1fr;
     gap: var(--spacing-lg);
@@ -308,12 +393,16 @@
 .filtersRow {
   display: flex;
   gap: var(--spacing-md);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   margin-bottom: var(--spacing-md);
+  padding-bottom: 2px;
 }
 
 .filterSelect {
   min-width: 150px;
+  flex: 0 0 auto;
   padding: var(--spacing-sm) var(--spacing-md);
   border: 1px solid var(--medium-gray);
   border-radius: var(--border-radius-sm);
@@ -328,6 +417,7 @@
 }
 
 .resetButton {
+  flex: 0 0 auto;
   padding: var(--spacing-sm) var(--spacing-lg);
   background: var(--light-gray);
   border: 1px solid var(--medium-gray);
@@ -441,6 +531,7 @@
 @media (max-width: 768px) {
   .filtersRow {
     flex-direction: column;
+    overflow-x: visible;
   }
 
   .filterSelect {
@@ -459,6 +550,10 @@
   .pageButton {
     min-width: 36px;
     height: 36px;
+  }
+
+  .orderActionRow {
+    flex-wrap: wrap;
   }
 }
 
@@ -532,8 +627,71 @@
 }
 
 .tableWrapper {
-  overflow-x: auto;
+  overflow: visible;
   margin-top: var(--spacing-lg);
+  width: 100%;
+}
+
+.tableWrapper .table {
+  min-width: 0;
+}
+
+.ordersToolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  flex-wrap: wrap;
+  margin-bottom: var(--spacing-md);
+}
+
+.orderActionRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.rowActionButton {
+  padding: 6px 12px;
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--medium-gray);
+  background: var(--white);
+  cursor: pointer;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.rowActionButton:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  background: rgba(52, 152, 219, 0.06);
+}
+
+.actionCellClickable {
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--transition-fast);
+}
+
+.actionCellClickable:hover {
+  background: rgba(52, 152, 219, 0.08);
+}
+
+.clickableRow {
+  cursor: pointer;
+}
+
+.clickableRow:hover {
+  background: rgba(52, 152, 219, 0.06) !important;
+}
+
+.rowActionLabel {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 152, 219, 0.3);
+  color: var(--primary-color);
+  font-size: 0.82rem;
 }
 
 .inactiveRow {
@@ -541,8 +699,19 @@
 }
 
 .productNameCell {
-  max-width: 280px;
+  max-width: 0;
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.truncateCell {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .inStock {
@@ -830,4 +999,126 @@
 
 .uploadSection {
   margin-top: var(--spacing-sm);
+}
+
+.heroForm {
+  display: grid;
+  gap: var(--spacing-sm);
+  max-width: 560px;
+}
+
+.heroForm input {
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-sm);
+  font-size: 1rem;
+}
+
+.heroForm input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
+
+.heroTableImage {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--border-radius-sm);
+}
+
+.entityModalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(0, 0, 0, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.entityModal {
+  width: min(760px, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--white);
+  border-radius: 14px;
+  border: 1px solid var(--medium-gray);
+  box-shadow: var(--shadow-lg, 0 12px 34px rgba(0, 0, 0, 0.2));
+  padding: 16px;
+}
+
+.entityModalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.entityModalTitle {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.closeBtn {
+  border: 1px solid var(--medium-gray);
+  background: var(--white);
+  border-radius: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.entityProductGrid {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.entityProductImage {
+  width: 120px;
+  height: 120px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--medium-gray);
+}
+
+.entityDetails {
+  display: grid;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+
+.entityOrderItems {
+  margin-top: 4px;
+  padding: 10px;
+  border: 1px solid var(--light-gray);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.entityOrderTitle {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+
+.entityOrderList {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
+.mutedText {
+  color: var(--text-light);
+  font-size: 0.9rem;
+}
+
+.entityModalActions {
+  margin-top: 14px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }

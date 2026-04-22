@@ -21,6 +21,7 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--spacing-xl);
   align-items: start;
+  min-width: 0;
 }
 
 @media (max-width: 960px) {
@@ -34,6 +35,8 @@
   border-radius: var(--border-radius-md);
   padding: var(--spacing-lg);
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .cardTitle {
@@ -154,13 +157,27 @@
   padding: var(--spacing-sm) 0;
   border-bottom: 1px solid var(--light-gray);
   font-size: 0.95rem;
+  min-width: 0;
+}
+
+.listItem > span:first-child {
+  min-width: 0;
+}
+
+.itemName {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .categoryActions {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .schemaBtn {

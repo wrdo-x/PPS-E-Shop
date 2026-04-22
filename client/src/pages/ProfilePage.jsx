@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import Layout from "../components/layout/Layout";
 import api from "../services/api";
 import Avatar from "../components/common/Avatar";
+import SidebarMenu from "../components/common/SidebarMenu";
+import OrderItemsList from "../components/orders/OrderItemsList";
 import styles from "./ProfilePage.module.css";
 import {
   clearAuthSession,
@@ -28,6 +31,8 @@ function orderStatusLabel(status) {
       return "Отправлен";
     case "delivered":
       return "Доставлен";
+    case "received":
+      return "Получен";
     case "cancelled":
       return "Отменён";
     default:
@@ -41,7 +46,7 @@ const ProfilePage = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [profile, setProfile] = useState(null);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(true);
   const [form, setForm] = useState({
     first_name: "",
     last_name: "",
@@ -49,11 +54,74 @@ const ProfilePage = () => {
     avatar_url: "",
   });
   const [saving, setSaving] = useState(false);
+  const cartItems = useSelector((s) => s.cart.items || []);
+  const [activeTab, setActiveTab] = useState("settings");
 
   const isAdmin = useMemo(() => {
     const user = JSON.parse(localStorage.getItem("user") || "{}");
     return user?.role === "admin";
   }, []);
+
+  const logout = () => {
+    clearAuthSession();
+    navigate("/");
+  };
+
+  const profileMenuItems = [
+      {
+        key: "settings",
+        label: "Настройки профиля",
+        isActive: activeTab === "settings",
+        onClick: () => {
+          setActiveTab("settings");
+          setIsEditing(true);
+          setSuccess("");
+          setError("");
+        },
+      },
+      {
+        key: "orders",
+        label: "Мои заказы",
+        isActive: activeTab === "orders",
+        onClick: () => {
+          setActiveTab("orders");
+          setIsEditing(false);
+        },
+      },
+      {
+        key: "reviews",
+        label: "Мои отзывы",
+        isActive: activeTab === "reviews",
+        onClick: () => {
+          setActiveTab("reviews");
+          setIsEditing(false);
+        },
+      },
+      {
+        key: "favorites",
+        label: "Избранное",
+        isActive: activeTab === "favorites",
+        onClick: () => {
+          setActiveTab("favorites");
+          setIsEditing(false);
+        },
+      },
+      ...(isAdmin
+        ? [
+            {
+              key: "admin",
+              label: "Админ панель",
+              onClick: () => navigate("/admin"),
+            },
+          ]
+        : []),
+      {
+        key: "logout",
+        label: "Выйти",
+        variant: "danger",
+        onClick: logout,
+      },
+  ];
 
   useEffect(() => {
     const token = getAccessToken();
@@ -95,9 +163,60 @@ const ProfilePage = () => {
     load();
   }, [navigate]);
 
-  const logout = () => {
-    clearAuthSession();
-    navigate("/");
+  const reloadProfile = async () => {
+    const data = await api.get("/auth/profile");
+    setProfile(data);
+  };
+
+  const cancelOrder = async (orderId) => {
+    if (!window.confirm("Отменить этот заказ?")) return;
+    setError("");
+    setSuccess("");
+    try {
+      const r = await api.cancelOwnOrder(orderId);
+      await reloadProfile();
+      setSuccess(
+        r?.refundAmount > 0
+          ? `Заказ отменён. Возврат: ${new Intl.NumberFormat("ru-RU").format(Number(r.refundAmount || 0))} ₽`
+          : "Заказ отменён",
+      );
+    } catch (e) {
+      setError(e.message || "Не удалось отменить заказ");
+    }
+  };
+
+  const editOrderFromCart = async (orderId) => {
+    if (!Array.isArray(cartItems) || cartItems.length === 0) {
+      setError("Корзина пуста. Добавьте товары и повторите.");
+      return;
+    }
+    const payNow = window.confirm(
+      "Оплатить добавленные позиции сразу?\nОК — онлайн сейчас, Отмена — при получении.",
+    );
+    setError("");
+    setSuccess("");
+    try {
+      const payload = {
+        paymentMethod: payNow ? "card_online" : "on_delivery",
+        items: cartItems.map((i) => ({ id: i.id, quantity: i.quantity })),
+      };
+      const r = await api.editOwnOrder(orderId, payload);
+      await reloadProfile();
+      const parts = ["Заказ обновлён"];
+      if (Number(r?.extraCharge) > 0) {
+        parts.push(
+          `к доплате ${new Intl.NumberFormat("ru-RU").format(Number(r.extraCharge))} ₽`,
+        );
+      }
+      if (Number(r?.refundAmount) > 0) {
+        parts.push(
+          `возврат ${new Intl.NumberFormat("ru-RU").format(Number(r.refundAmount))} ₽`,
+        );
+      }
+      setSuccess(parts.join(", "));
+    } catch (e) {
+      setError(e.message || "Не удалось изменить заказ");
+    }
   };
 
   const validation = useMemo(() => {
@@ -152,20 +271,9 @@ const ProfilePage = () => {
     }
   };
 
-  const startEditing = () => {
-    setSuccess("");
-    setError("");
-    setIsEditing(true);
-    setForm((p) => ({
-      ...p,
-      phone: p.phone && p.phone.trim() ? p.phone : "+7",
-    }));
-  };
-
   const cancelEditing = () => {
     setSuccess("");
     setError("");
-    setIsEditing(false);
     setForm({
       first_name: profile?.user?.first_name || "",
       last_name: profile?.user?.last_name || "",
@@ -211,31 +319,6 @@ const ProfilePage = () => {
       <div className={`container ${styles.page}`}>
         <div className={styles.header}>
           <h1 className={styles.title}>Профиль</h1>
-
-          <div className={styles.actions}>
-            {isAdmin && (
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => navigate("/admin")}
-              >
-                Админка
-              </button>
-            )}
-            {!isEditing && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={startEditing}
-                disabled={loading || !!error}
-              >
-                Редактировать
-              </button>
-            )}
-            <button type="button" className="btn btn-outline" onClick={logout}>
-              Выйти
-            </button>
-          </div>
         </div>
 
         {loading && <p>Загрузка…</p>}
@@ -244,7 +327,12 @@ const ProfilePage = () => {
 
         {!loading && !error && (
           <>
-            <div className={styles.card}>
+            <div className={styles.profileLayout}>
+              <SidebarMenu title="Навигация" items={profileMenuItems} className={styles.profileSidebar} />
+
+              <section className={styles.content}>
+                {activeTab === "settings" && (
+                  <div className={styles.card}>
               <div className={styles.profileGrid}>
                 <div className={styles.avatarCol}>
                   <Avatar
@@ -395,8 +483,10 @@ const ProfilePage = () => {
                 </form>
               </div>
             </div>
+                )}
 
-            <div className={styles.ordersCard}>
+                {activeTab === "orders" && (
+                  <div className={styles.ordersCard}>
               <h2 className={styles.ordersTitle}>Мои заказы</h2>
               {Array.isArray(profile?.orders) && profile.orders.length > 0 ? (
                 <div className={styles.ordersList}>
@@ -429,12 +519,73 @@ const ProfilePage = () => {
                             : ""}
                         </div>
                       </div>
+                      <div className={styles.orderMeta}>
+                        Оплата: {o.payment_method === "on_delivery" ? "При получении" : "Онлайн"}
+                      </div>
+                      <OrderItemsList items={o.items || []} />
+                      {!["cancelled", "received", "delivered", "shipped"].includes(
+                        String(o.status || ""),
+                      ) && (
+                        <div className={styles.orderRow}>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            onClick={() => editOrderFromCart(o.id)}
+                          >
+                            Редактировать из корзины
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            onClick={() => cancelOrder(o.id)}
+                          >
+                            Отменить заказ
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className={styles.emptyOrders}>У вас пока нет заказов.</div>
               )}
+            </div>
+                )}
+
+                {activeTab === "reviews" && (
+                  <div className={styles.card}>
+                    <h2 className={styles.ordersTitle}>Мои отзывы</h2>
+                    {Array.isArray(profile?.reviews) && profile.reviews.length > 0 ? (
+                      <div className={styles.ordersList}>
+                        {profile.reviews.map((r) => (
+                          <div key={r.id} className={styles.orderItem}>
+                            <div className={styles.orderRow}>
+                              <div>
+                                <span className={styles.orderMeta}>Товар: </span>
+                                <strong>{r.product_name || `#${r.product_id}`}</strong>
+                              </div>
+                              <div className={styles.orderStatus}>★ {Number(r.rating || 0).toFixed(1)}</div>
+                            </div>
+                            <div className={styles.orderMeta}>
+                              {r.created_at ? new Date(r.created_at).toLocaleString("ru-RU") : ""}
+                            </div>
+                            <div>{r.comment || "—"}</div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className={styles.emptyOrders}>У вас пока нет отзывов.</div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === "favorites" && (
+                  <div className={styles.card}>
+                    <h2 className={styles.ordersTitle}>Избранное</h2>
+                    <div className={styles.emptyOrders}>Раздел пока пуст.</div>
+                  </div>
+                )}
+              </section>
             </div>
           </>
         )}

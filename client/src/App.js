@@ -13,6 +13,8 @@ import ProductsPage from "./pages/admin/ProductsPage";
 import AddProductPage from "./pages/admin/AddProductPage";
 import EditProductPage from "./pages/admin/EditProductPage";
 import CategoriesAdminPage from "./pages/admin/CategoriesAdminPage";
+import OrdersPage from "./pages/admin/OrdersPage";
+import HeroAdminPage from "./pages/admin/HeroAdminPage";
 import RequireAuth from "./components/auth/RequireAuth";
 
 import "./styles/global.css";
@@ -56,6 +58,8 @@ function App() {
         <Route path="/admin/products/add" element={<AddProductPage />} />
         <Route path="/admin/products/edit/:id" element={<EditProductPage />} />
         <Route path="/admin/categories" element={<CategoriesAdminPage />} />
+        <Route path="/admin/orders" element={<OrdersPage />} />
+        <Route path="/admin/hero" element={<HeroAdminPage />} />
       </Routes>
     </Router>
   );

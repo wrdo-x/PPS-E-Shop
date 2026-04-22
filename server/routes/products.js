@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const productController = require("../controllers/productController");
+const { authenticateToken } = require("../middleware/auth");
 
 // GET /api/products - все товары
 router.get("/", productController.getProducts);
@@ -16,5 +17,12 @@ router.post("/validate-stock", productController.validateCartStock);
 
 // GET /api/products/:id - один товар
 router.get("/:id", productController.getProductById);
+router.get("/:id/reviews", productController.getProductReviews);
+router.post("/:id/reviews", authenticateToken, productController.addProductReview);
+router.put(
+  "/:id/reviews/:reviewId",
+  authenticateToken,
+  productController.updateProductReview,
+);
 
 module.exports = router;

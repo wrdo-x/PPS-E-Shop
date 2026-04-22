@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDropzone } from "react-dropzone";
-import Layout from "../../components/layout/Layout";
+import AdminLayout from "../../components/admin/AdminLayout";
 import useSubmitProtection from "../../hooks/useSubmitProtection";
 import api from "../../services/api";
 import styles from "./Admin.module.css";
@@ -211,8 +211,7 @@ const AddProductPage = () => {
   };
 
   return (
-    <Layout>
-      <div className={styles.adminContainer}>
+    <AdminLayout>
         <h1 className={styles.adminTitle}>Добавление товара</h1>
 
         {/* Показываем ошибки */}
@@ -490,8 +489,7 @@ const AddProductPage = () => {
             </button>
           </div>
         </form>
-      </div>
-    </Layout>
+    </AdminLayout>
   );
 };
 

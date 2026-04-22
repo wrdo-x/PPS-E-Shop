@@ -4,6 +4,7 @@ import Layout from "../components/layout/Layout";
 import api from "../services/api";
 import { getImageUrl, handleImageError } from "../utils/imageHelper";
 import ProductCartActions from "../features/cart/ProductCartActions";
+import { getAccessToken } from "../utils/authStorage";
 import {
   buildSpecKeyLabelMap,
   isCategorySchemaSectionTitle,
@@ -36,6 +37,13 @@ const ProductPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [activeBottomTab, setActiveBottomTab] = useState("reviews");
+  const [reviewForm, setReviewForm] = useState({ rating: 5, comment: "" });
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState("");
+  const [reviewSuccess, setReviewSuccess] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -59,6 +67,90 @@ const ProductPage = () => {
       }
     };
     load();
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  const currentUser = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user") || "{}");
+    } catch {
+      return {};
+    }
+  }, []);
+
+  const myReview = useMemo(
+    () => reviews.find((r) => Number(r.user_id) === Number(currentUser?.id)),
+    [reviews, currentUser?.id],
+  );
+
+  useEffect(() => {
+    if (!myReview) return;
+    setReviewForm({
+      rating: Number(myReview.rating || 5),
+      comment: String(myReview.comment || ""),
+    });
+  }, [myReview]);
+
+  const reloadReviews = useCallback(async () => {
+    if (!id) return;
+    const data = await api.getProductReviews(id);
+    setReviews(Array.isArray(data?.reviews) ? data.reviews : []);
+  }, [id]);
+
+  const submitReview = async (e) => {
+    e.preventDefault();
+    setReviewError("");
+    setReviewSuccess("");
+    if (!getAccessToken()) {
+      setReviewError("Требуется авторизация, чтобы оставить отзыв.");
+      return;
+    }
+    const rating = Number(reviewForm.rating);
+    const comment = String(reviewForm.comment || "").trim();
+    if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+      setReviewError("Оценка должна быть от 1 до 5.");
+      return;
+    }
+    if (!comment) {
+      setReviewError("Введите текст отзыва.");
+      return;
+    }
+    setReviewSubmitting(true);
+    try {
+      if (myReview?.id) {
+        await api.updateProductReview(id, myReview.id, { rating, comment });
+        setReviewSuccess("Отзыв обновлен.");
+      } else {
+        await api.addProductReview(id, { rating, comment });
+        setReviewSuccess("Отзыв добавлен.");
+      }
+      await reloadReviews();
+    } catch (err) {
+      setReviewError(err.message || "Не удалось сохранить отзыв.");
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadReviews = async () => {
+      if (!id) return;
+      setReviewsLoading(true);
+      try {
+        const data = await api.getProductReviews(id);
+        if (!cancelled) {
+          setReviews(Array.isArray(data?.reviews) ? data.reviews : []);
+        }
+      } catch {
+        if (!cancelled) setReviews([]);
+      } finally {
+        if (!cancelled) setReviewsLoading(false);
+      }
+    };
+    loadReviews();
     return () => {
       cancelled = true;
     };
@@ -338,8 +430,87 @@ const ProductPage = () => {
                   </div>
                 )}
               </section>
+
             </div>
           </div>
+
+          <div className={styles.sectionDivider} />
+          <section className={styles.section}>
+            <div className={styles.bottomTabs}>
+              <button
+                type="button"
+                className={`${styles.bottomTabBtn} ${activeBottomTab === "reviews" ? styles.bottomTabBtnActive : ""}`}
+                onClick={() => setActiveBottomTab("reviews")}
+              >
+                Отзывы
+              </button>
+            </div>
+            {activeBottomTab === "reviews" && (
+              <div className={styles.reviewsBlock}>
+                <form className={styles.reviewForm} onSubmit={submitReview}>
+                  <h3 className={styles.reviewFormTitle}>
+                    {myReview ? "Редактировать отзыв" : "Оставить отзыв"}
+                  </h3>
+                  <div className={styles.reviewRow}>
+                    <label htmlFor="review-rating">Оценка</label>
+                    <select
+                      id="review-rating"
+                      value={reviewForm.rating}
+                      onChange={(e) =>
+                        setReviewForm((p) => ({ ...p, rating: Number(e.target.value) }))
+                      }
+                    >
+                      {[5, 4, 3, 2, 1].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className={styles.reviewRow}>
+                    <label htmlFor="review-comment">Текст</label>
+                    <textarea
+                      id="review-comment"
+                      value={reviewForm.comment}
+                      onChange={(e) =>
+                        setReviewForm((p) => ({ ...p, comment: e.target.value }))
+                      }
+                      rows={4}
+                      maxLength={1200}
+                      placeholder="Поделитесь впечатлениями о товаре"
+                    />
+                  </div>
+                  {reviewError && <div className={styles.reviewError}>{reviewError}</div>}
+                  {reviewSuccess && <div className={styles.reviewSuccess}>{reviewSuccess}</div>}
+                  <button type="submit" className="btn btn-primary" disabled={reviewSubmitting}>
+                    {reviewSubmitting ? "Сохранение..." : myReview ? "Обновить отзыв" : "Отправить отзыв"}
+                  </button>
+                </form>
+                {reviewsLoading ? (
+                  <p className={styles.emptySpecs}>Загрузка отзывов...</p>
+                ) : reviews.length === 0 ? (
+                  <p className={styles.emptySpecs}>Пока нет отзывов по этому товару.</p>
+                ) : (
+                  <div className={styles.reviewsList}>
+                    {reviews.map((r) => (
+                      <article key={r.id} className={styles.reviewCard}>
+                        <div className={styles.reviewHead}>
+                          <strong>
+                            {[r.first_name, r.last_name].filter(Boolean).join(" ") || `Пользователь #${r.user_id}`}
+                          </strong>
+                          <span>★ {Number(r.rating || 0).toFixed(1)}</span>
+                        </div>
+                        <div className={styles.reviewDate}>
+                          {r.created_at ? new Date(r.created_at).toLocaleString("ru-RU") : ""}
+                        </div>
+                        <p className={styles.reviewText}>{r.comment || "—"}</p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
         </div>
       </div>
     </Layout>

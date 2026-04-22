@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { FaShoppingCart, FaUser, FaBars, FaTimes } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import SearchBar from "../search/SearchBar";
-import QuantityStepper from "../../features/cart/QuantityStepper";
+import ProductLineItem from "../products/ProductLineItem";
 import { clearCart } from "../../features/cart/cartSlice";
 import styles from "./Header.module.css";
 
@@ -75,29 +75,11 @@ const Header = () => {
                       <>
                         <div className={styles.miniCartList}>
                           {cartItems.map((item) => (
-                            <div key={item.id} className={styles.miniCartItem}>
-                              <div>
-                                <div className={styles.miniCartName}>
-                                  {item.name}
-                                </div>
-                                <div className={styles.miniCartMeta}>
-                                  {new Intl.NumberFormat("ru-RU").format(
-                                    item.price || 0,
-                                  )}{" "}
-                                  ₽
-                                </div>
-                              </div>
-                              <QuantityStepper
-                                productId={item.id}
-                                quantity={item.quantity}
-                                maxQuantity={
-                                  typeof item.availableQuantity === "number"
-                                    ? item.availableQuantity
-                                    : undefined
-                                }
-                                size="sm"
-                              />
-                            </div>
+                            <ProductLineItem
+                              key={item.id}
+                              item={item}
+                              mode="mini"
+                            />
                           ))}
                         </div>
 

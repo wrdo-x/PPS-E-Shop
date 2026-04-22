@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDropzone } from "react-dropzone";
-import Layout from "../../components/layout/Layout";
+import AdminLayout from "../../components/admin/AdminLayout";
 import { getImageUrl, handleImageError } from "../../utils/imageHelper";
 import useSubmitProtection from "../../hooks/useSubmitProtection";
 import styles from "./Admin.module.css";
@@ -267,16 +267,16 @@ const EditProductPage = () => {
       await execute();
     } catch (err) {}
   };
-  if (loading)
+  if (loading) {
     return (
-      <Layout>
+      <AdminLayout>
         <div className={styles.loading}>Загрузка...</div>
-      </Layout>
+      </AdminLayout>
     );
+  }
 
   return (
-    <Layout>
-      <div className={styles.adminContainer}>
+    <AdminLayout>
         <h1 className={styles.adminTitle}>Редактирование товара #{id}</h1>
 
         {error && <div className={styles.error}>{error}</div>}
@@ -569,8 +569,7 @@ const EditProductPage = () => {
             </button>
           </div>
         </form>
-      </div>
-    </Layout>
+    </AdminLayout>
   );
 };
 

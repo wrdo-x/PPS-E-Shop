@@ -103,29 +103,6 @@
   padding-right: 4px;
 }
 
-.miniCartItem {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  justify-content: space-between;
-  border: 1px solid var(--medium-gray);
-  border-radius: 10px;
-  padding: 10px;
-}
-
-.miniCartName {
-  font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1.2;
-}
-
-.miniCartMeta {
-  margin-top: 4px;
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-}
-
 .miniCartFooter {
   margin-top: 12px;
   display: flex;

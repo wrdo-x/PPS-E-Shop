@@ -306,6 +306,7 @@ const getOrders = async (req, res) => {
 };
 
 const updateOrderStatus = async (req, res) => {
+  const client = await pool.connect();
   try {
     const { id } = req.params;
     const { status } = req.body;
@@ -315,25 +316,72 @@ const updateOrderStatus = async (req, res) => {
       "paid",
       "shipped",
       "delivered",
+      "received",
       "cancelled",
     ];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ error: "Неверный статус заказа" });
     }
 
-    const result = await pool.query(
-      "UPDATE orders SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING *",
-      [status, id],
+    await client.query("BEGIN");
+    const currentResult = await client.query(
+      `SELECT id, status, total_amount
+       FROM orders
+       WHERE id = $1
+       LIMIT 1
+       FOR UPDATE`,
+      [id],
     );
-
-    if (result.rows.length === 0) {
+    if (!currentResult.rows.length) {
+      await client.query("ROLLBACK");
       return res.status(404).json({ error: "Заказ не найден" });
     }
+    const prev = currentResult.rows[0];
+    if (prev.status === "cancelled" && status !== "cancelled") {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "Отменённый заказ нельзя восстановить" });
+    }
+    if ((prev.status === "received" || prev.status === "delivered") && status === "cancelled") {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "Полученный заказ нельзя отменить" });
+    }
 
-    res.json(result.rows[0]);
+    if (status === "cancelled" && prev.status !== "cancelled") {
+      const lines = await client.query(
+        "SELECT product_id, quantity FROM order_items WHERE order_id = $1",
+        [id],
+      );
+      const ids = [...new Set(lines.rows.map((x) => Number(x.product_id)).filter(Boolean))];
+      if (ids.length) {
+        await client.query(
+          "SELECT id FROM products WHERE id = ANY($1::int[]) FOR UPDATE",
+          [ids],
+        );
+        for (const line of lines.rows) {
+          await client.query(
+            "UPDATE products SET quantity = quantity + $1 WHERE id = $2",
+            [Number(line.quantity), Number(line.product_id)],
+          );
+        }
+      }
+    }
+
+    const result = await client.query(
+      `UPDATE orders
+       SET status = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2
+       RETURNING *`,
+      [status, id],
+    );
+    await client.query("COMMIT");
+
+    return res.json(result.rows[0]);
   } catch (error) {
+    await client.query("ROLLBACK");
     console.error("Ошибка при обновлении статуса заказа:", error);
-    res.status(500).json({ error: "Ошибка сервера" });
+    return res.status(500).json({ error: "Ошибка сервера" });
+  } finally {
+    client.release();
   }
 };
 
