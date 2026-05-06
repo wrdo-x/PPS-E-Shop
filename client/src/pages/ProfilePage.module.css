@@ -100,6 +100,31 @@
   font-size: 1.05rem;
 }
 
+.topupBox {
+  border: 1px solid rgba(243, 156, 18, 0.35);
+  background: rgba(243, 156, 18, 0.08);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.topupTitle {
+  font-weight: 600;
+}
+
+.topupAmount {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.topupActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .ordersList {
   display: grid;
   gap: 10px;
@@ -261,6 +286,126 @@
   gap: 8px;
   justify-content: flex-end;
   margin-top: 8px;
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(0, 0, 0, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.modal {
+  width: min(860px, 100%);
+  max-height: 92vh;
+  overflow: auto;
+  background: var(--white);
+  border: 1px solid var(--medium-gray);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  padding: 14px;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.modalTitle {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.modalCloseBtn {
+  border: 1px solid var(--medium-gray);
+  background: var(--white);
+  border-radius: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.modalBody {
+  display: grid;
+  gap: 12px;
+}
+
+.modalRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modalMeta {
+  color: var(--text-secondary);
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.modalMeta select {
+  border: 1px solid var(--medium-gray);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.editItems {
+  display: grid;
+  gap: 10px;
+}
+
+.editItemRow {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 90px auto;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--light-gray);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.editItemImage {
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--medium-gray);
+}
+
+.editItemName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.qtyInput {
+  width: 90px;
+  border: 1px solid var(--medium-gray);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.modalFooter {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 @media (max-width: 768px) {

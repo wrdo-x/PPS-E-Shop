@@ -1,5 +1,7 @@
 const pool = require("../config/database");
 const { specNumericExpr, specTextExpr } = require("../utils/specificationsSql");
+const jwt = require("jsonwebtoken");
+const { JWT_SECRET } = require("../middleware/auth");
 
 /** Ключи из spec_schema категории и тип поля (для фильтров и сортировки). */
 async function getCategorySpecMeta(categoryId) {
@@ -464,24 +466,66 @@ const getProductReviews = async (req, res) => {
       return res.status(400).json({ error: "Некорректный id товара" });
     }
 
+    let userId = null;
+    const authHeader = req.headers["authorization"];
+    const token = authHeader && authHeader.startsWith("Bearer ")
+      ? authHeader.slice(7).trim()
+      : "";
+    if (token) {
+      try {
+        const decoded = jwt.verify(token, JWT_SECRET);
+        const maybeUserId = Number(decoded?.id);
+        if (Number.isFinite(maybeUserId) && maybeUserId > 0) {
+          userId = maybeUserId;
+        }
+      } catch {
+        userId = null;
+      }
+    }
+
     const result = await pool.query(
       `SELECT
          r.id,
          r.product_id,
          r.user_id,
          r.rating,
+         r.usage_period,
+         r.pros,
+         r.cons,
          r.comment,
          r.created_at,
          u.first_name,
-         u.last_name
+         u.last_name,
+         u.avatar_url,
+         COALESCE(SUM(CASE WHEN rr.reaction = 'like' THEN 1 ELSE 0 END), 0)::int AS likes_count,
+         COALESCE(SUM(CASE WHEN rr.reaction = 'dislike' THEN 1 ELSE 0 END), 0)::int AS dislikes_count,
+         MAX(CASE WHEN rr.user_id = $2 THEN rr.reaction ELSE NULL END) AS my_reaction
        FROM reviews r
        JOIN users u ON u.id = r.user_id
+       LEFT JOIN review_reactions rr ON rr.review_id = r.id
        WHERE r.product_id = $1
+       GROUP BY r.id, r.product_id, r.user_id, r.rating, r.usage_period, r.pros, r.cons, r.comment, r.created_at, u.first_name, u.last_name, u.avatar_url
        ORDER BY r.created_at DESC`,
-      [productId],
+      [productId, userId || 0],
     );
 
-    return res.json({ reviews: result.rows });
+    const reviews = result.rows;
+    const count = reviews.length;
+    const avgRating = count
+      ? Number(
+          (
+            reviews.reduce((acc, r) => acc + Number(r.rating || 0), 0) / count
+          ).toFixed(2),
+        )
+      : 0;
+
+    return res.json({
+      reviews,
+      stats: {
+        avg_rating: avgRating,
+        total_reviews: count,
+      },
+    });
   } catch (error) {
     console.error("Ошибка при получении отзывов товара:", error);
     return res.status(500).json({ error: "Ошибка сервера" });
@@ -493,6 +537,9 @@ const addProductReview = async (req, res) => {
     const productId = Number(req.params.id);
     const userId = Number(req.user?.id);
     const ratingNum = Number(req.body?.rating);
+    const usagePeriod = String(req.body?.usage_period || "").trim();
+    const pros = String(req.body?.pros || "").trim();
+    const cons = String(req.body?.cons || "").trim();
     const comment = String(req.body?.comment || "").trim();
 
     if (!Number.isFinite(productId) || productId <= 0) {
@@ -527,10 +574,10 @@ const addProductReview = async (req, res) => {
     }
 
     const inserted = await pool.query(
-      `INSERT INTO reviews (product_id, user_id, rating, comment)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, product_id, user_id, rating, comment, created_at`,
-      [productId, userId, ratingNum, comment],
+      `INSERT INTO reviews (product_id, user_id, rating, usage_period, pros, cons, comment)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, product_id, user_id, rating, usage_period, pros, cons, comment, created_at`,
+      [productId, userId, ratingNum, usagePeriod || null, pros || null, cons || null, comment],
     );
 
     await pool.query(
@@ -562,6 +609,9 @@ const updateProductReview = async (req, res) => {
     const reviewId = Number(req.params.reviewId);
     const userId = Number(req.user?.id);
     const ratingNum = Number(req.body?.rating);
+    const usagePeriod = String(req.body?.usage_period || "").trim();
+    const pros = String(req.body?.pros || "").trim();
+    const cons = String(req.body?.cons || "").trim();
     const comment = String(req.body?.comment || "").trim();
 
     if (!Number.isFinite(productId) || productId <= 0) {
@@ -583,12 +633,24 @@ const updateProductReview = async (req, res) => {
     const updated = await pool.query(
       `UPDATE reviews
        SET rating = $1,
-           comment = $2
-       WHERE id = $3
-         AND product_id = $4
-         AND user_id = $5
-       RETURNING id, product_id, user_id, rating, comment, created_at`,
-      [ratingNum, comment, reviewId, productId, userId],
+           usage_period = $2,
+           pros = $3,
+           cons = $4,
+           comment = $5
+       WHERE id = $6
+         AND product_id = $7
+         AND user_id = $8
+       RETURNING id, product_id, user_id, rating, usage_period, pros, cons, comment, created_at`,
+      [
+        ratingNum,
+        usagePeriod || null,
+        pros || null,
+        cons || null,
+        comment,
+        reviewId,
+        productId,
+        userId,
+      ],
     );
 
     if (!updated.rows.length) {
@@ -618,6 +680,183 @@ const updateProductReview = async (req, res) => {
   }
 };
 
+const deleteProductReview = async (req, res) => {
+  try {
+    const productId = Number(req.params.id);
+    const reviewId = Number(req.params.reviewId);
+    const userId = Number(req.user?.id);
+
+    if (!Number.isFinite(productId) || productId <= 0) {
+      return res.status(400).json({ error: "Некорректный id товара" });
+    }
+    if (!Number.isFinite(reviewId) || reviewId <= 0) {
+      return res.status(400).json({ error: "Некорректный id отзыва" });
+    }
+    if (!Number.isFinite(userId) || userId <= 0) {
+      return res.status(401).json({ error: "Требуется авторизация" });
+    }
+
+    const del = await pool.query(
+      `DELETE FROM reviews
+       WHERE id = $1 AND product_id = $2 AND user_id = $3
+       RETURNING id`,
+      [reviewId, productId, userId],
+    );
+    if (!del.rows.length) {
+      return res.status(404).json({ error: "Отзыв не найден или недоступен" });
+    }
+
+    await pool.query(
+      `UPDATE products p
+       SET review_count = COALESCE(t.cnt, 0),
+           rating = COALESCE(t.avg_rating, 0)
+       FROM (
+         SELECT product_id,
+                COUNT(*)::int AS cnt,
+                ROUND(AVG(rating)::numeric, 2) AS avg_rating
+         FROM reviews
+         WHERE product_id = $1
+         GROUP BY product_id
+       ) t
+       WHERE p.id = $1`,
+      [productId],
+    );
+
+    // если отзывов стало 0, подзапрос t не вернёт строку — докинем нули
+    await pool.query(
+      `UPDATE products
+       SET review_count = 0, rating = 0
+       WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM reviews WHERE product_id = $1)`,
+      [productId],
+    );
+
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("Ошибка при удалении отзыва:", error);
+    return res.status(500).json({ error: "Ошибка сервера" });
+  }
+};
+
+const setReviewReaction = async (req, res) => {
+  try {
+    const productId = Number(req.params.id);
+    const reviewId = Number(req.params.reviewId);
+    const userId = Number(req.user?.id);
+    const reactionRaw = String(req.body?.reaction || "").trim().toLowerCase();
+    const reaction = ["like", "dislike"].includes(reactionRaw) ? reactionRaw : null;
+
+    if (!Number.isFinite(productId) || productId <= 0) {
+      return res.status(400).json({ error: "Некорректный id товара" });
+    }
+    if (!Number.isFinite(reviewId) || reviewId <= 0) {
+      return res.status(400).json({ error: "Некорректный id отзыва" });
+    }
+    if (!Number.isFinite(userId) || userId <= 0) {
+      return res.status(401).json({ error: "Требуется авторизация" });
+    }
+
+    const reviewCheck = await pool.query(
+      "SELECT id, user_id FROM reviews WHERE id = $1 AND product_id = $2 LIMIT 1",
+      [reviewId, productId],
+    );
+    if (!reviewCheck.rows.length) {
+      return res.status(404).json({ error: "Отзыв не найден" });
+    }
+    if (Number(reviewCheck.rows[0].user_id) === userId) {
+      return res.status(400).json({ error: "Нельзя оценивать свой отзыв" });
+    }
+
+    if (!reaction) {
+      await pool.query(
+        "DELETE FROM review_reactions WHERE review_id = $1 AND user_id = $2",
+        [reviewId, userId],
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO review_reactions (review_id, user_id, reaction)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (review_id, user_id)
+         DO UPDATE SET reaction = EXCLUDED.reaction, updated_at = CURRENT_TIMESTAMP`,
+        [reviewId, userId, reaction],
+      );
+    }
+
+    const countsResult = await pool.query(
+      `SELECT
+         COALESCE(SUM(CASE WHEN reaction = 'like' THEN 1 ELSE 0 END), 0)::int AS likes_count,
+         COALESCE(SUM(CASE WHEN reaction = 'dislike' THEN 1 ELSE 0 END), 0)::int AS dislikes_count
+       FROM review_reactions
+       WHERE review_id = $1`,
+      [reviewId],
+    );
+
+    return res.json({
+      reviewId,
+      reaction,
+      likes_count: countsResult.rows[0]?.likes_count || 0,
+      dislikes_count: countsResult.rows[0]?.dislikes_count || 0,
+    });
+  } catch (error) {
+    console.error("Ошибка при установке реакции на отзыв:", error);
+    return res.status(500).json({ error: "Ошибка сервера" });
+  }
+};
+
+const deleteOwnReviewById = async (req, res) => {
+  try {
+    const reviewId = Number(req.params.reviewId);
+    const userId = Number(req.user?.id);
+
+    if (!Number.isFinite(reviewId) || reviewId <= 0) {
+      return res.status(400).json({ error: "Некорректный id отзыва" });
+    }
+    if (!Number.isFinite(userId) || userId <= 0) {
+      return res.status(401).json({ error: "Требуется авторизация" });
+    }
+
+    const reviewResult = await pool.query(
+      "SELECT id, product_id FROM reviews WHERE id = $1 AND user_id = $2 LIMIT 1",
+      [reviewId, userId],
+    );
+    if (!reviewResult.rows.length) {
+      return res.status(404).json({ error: "Отзыв не найден или недоступен" });
+    }
+    const productId = Number(reviewResult.rows[0].product_id);
+
+    await pool.query("DELETE FROM reviews WHERE id = $1 AND user_id = $2", [
+      reviewId,
+      userId,
+    ]);
+
+    await pool.query(
+      `UPDATE products p
+       SET review_count = COALESCE(t.cnt, 0),
+           rating = COALESCE(t.avg_rating, 0)
+       FROM (
+         SELECT product_id,
+                COUNT(*)::int AS cnt,
+                ROUND(AVG(rating)::numeric, 2) AS avg_rating
+         FROM reviews
+         WHERE product_id = $1
+         GROUP BY product_id
+       ) t
+       WHERE p.id = t.product_id`,
+      [productId],
+    );
+    await pool.query(
+      `UPDATE products
+       SET review_count = 0, rating = 0
+       WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM reviews WHERE product_id = $1)`,
+      [productId],
+    );
+
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("Ошибка при удалении отзыва по id:", error);
+    return res.status(500).json({ error: "Ошибка сервера" });
+  }
+};
+
 module.exports = {
   getProducts,
   getProductById,
@@ -627,4 +866,7 @@ module.exports = {
   getProductReviews,
   addProductReview,
   updateProductReview,
+  deleteProductReview,
+  deleteOwnReviewById,
+  setReviewReaction,
 };

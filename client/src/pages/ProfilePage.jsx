@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useSelector } from "react-redux";
 import Layout from "../components/layout/Layout";
 import api from "../services/api";
 import Avatar from "../components/common/Avatar";
 import SidebarMenu from "../components/common/SidebarMenu";
 import OrderItemsList from "../components/orders/OrderItemsList";
+import ProductSearchModal from "../components/products/ProductSearchModal";
 import styles from "./ProfilePage.module.css";
+import { getImageUrl, handleImageError } from "../utils/imageHelper";
 import {
   clearAuthSession,
   getAccessToken,
@@ -54,8 +55,12 @@ const ProfilePage = () => {
     avatar_url: "",
   });
   const [saving, setSaving] = useState(false);
-  const cartItems = useSelector((s) => s.cart.items || []);
   const [activeTab, setActiveTab] = useState("settings");
+  const [orderEdit, setOrderEdit] = useState(null);
+  const [orderEditItems, setOrderEditItems] = useState([]);
+  const [orderEditSaving, setOrderEditSaving] = useState(false);
+  const [productPickerOpen, setProductPickerOpen] = useState(false);
+  const [topupSubmitting, setTopupSubmitting] = useState(false);
 
   const isAdmin = useMemo(() => {
     const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -185,37 +190,130 @@ const ProfilePage = () => {
     }
   };
 
-  const editOrderFromCart = async (orderId) => {
-    if (!Array.isArray(cartItems) || cartItems.length === 0) {
-      setError("Корзина пуста. Добавьте товары и повторите.");
+  const openOrderEditor = (order) => {
+    setError("");
+    setSuccess("");
+    setOrderEdit(order);
+    const baseItems = Array.isArray(order?.items) ? order.items : [];
+    const normalized = baseItems
+      .map((it) => ({
+        id: Number(it.product_id || it.id),
+        name: it.product_name || it.name || "",
+        quantity: Math.max(1, Math.floor(Number(it.quantity) || 1)),
+        image: it.image || it.image_url || "",
+      }))
+      .filter((x) => Number.isFinite(x.id) && x.id > 0);
+    setOrderEditItems(normalized);
+
+  };
+
+  const closeOrderEditor = () => {
+    setOrderEdit(null);
+    setOrderEditItems([]);
+    setOrderEditSaving(false);
+    setProductPickerOpen(false);
+  };
+
+  const payOrderOnline = async (order) => {
+    if (!order?.id) return;
+    const amount = Number(order.total_amount || 0);
+    if (!(amount > 0)) {
+      setError("Некорректная сумма заказа для оплаты");
       return;
     }
-    const payNow = window.confirm(
-      "Оплатить добавленные позиции сразу?\nОК — онлайн сейчас, Отмена — при получении.",
-    );
+    setError("");
+    setSuccess("");
+    setTopupSubmitting(true);
+    try {
+      const response = await api.createOrderTopupPayment(order.id, {
+        paymentMethod: "card_online",
+        amount,
+      });
+      if (response?.confirmationUrl) {
+        window.location.assign(response.confirmationUrl);
+        return;
+      }
+      await reloadProfile();
+      setSuccess("Заказ оплачен онлайн.");
+    } catch (e) {
+      setError(e.message || "Не удалось оплатить заказ онлайн");
+    } finally {
+      setTopupSubmitting(false);
+    }
+  };
+
+  const setOrderItemQuantity = (p, qtyRaw) => {
+    if (!p?.id) return;
+    const qty = Math.max(0, Math.floor(Number(qtyRaw) || 0));
+    setOrderEditItems((prev) => {
+      const idx = prev.findIndex((x) => Number(x.id) === Number(p.id));
+      if (qty <= 0) {
+        return prev.filter((x) => Number(x.id) !== Number(p.id));
+      }
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], quantity: qty };
+        return next;
+      }
+      return [
+        ...prev,
+        { id: Number(p.id), name: p.name || "", quantity: qty, image: p.image || "" },
+      ];
+    });
+  };
+
+  const saveOrderEdit = async () => {
+    if (!orderEdit?.id) return;
+    const items = orderEditItems
+      .map((x) => ({
+        id: Number(x.id),
+        quantity: Math.max(1, Math.floor(Number(x.quantity) || 1)),
+      }))
+      .filter((x) => Number.isFinite(x.id) && x.id > 0 && x.quantity > 0);
+    if (!items.length) {
+      setError("Заказ не может быть пустым");
+      return;
+    }
+
+    const paymentMethod =
+      String(orderEdit?.payment_method || "") === "on_delivery"
+        ? "on_delivery"
+        : "card_online";
+
+    setOrderEditSaving(true);
     setError("");
     setSuccess("");
     try {
-      const payload = {
-        paymentMethod: payNow ? "card_online" : "on_delivery",
-        items: cartItems.map((i) => ({ id: i.id, quantity: i.quantity })),
-      };
-      const r = await api.editOwnOrder(orderId, payload);
+      const r = await api.editOwnOrder(orderEdit.id, { paymentMethod, items });
       await reloadProfile();
-      const parts = ["Заказ обновлён"];
-      if (Number(r?.extraCharge) > 0) {
-        parts.push(
-          `к доплате ${new Intl.NumberFormat("ru-RU").format(Number(r.extraCharge))} ₽`,
+      const extra = Number(r?.extraCharge || 0);
+      const refund = Number(r?.refundAmount || 0);
+      if (extra > 0) {
+        if (paymentMethod === "card_online") {
+          const topup = await api.createOrderTopupPayment(orderEdit.id, {
+            paymentMethod: "card_online",
+            amount: extra,
+          });
+          if (topup?.confirmationUrl) {
+            window.location.assign(topup.confirmationUrl);
+            return;
+          }
+          setSuccess("Платеж на доплату создан.");
+        } else {
+          setSuccess("Заказ обновлён и зарезервирован.");
+        }
+      } else if (refund > 0) {
+        setSuccess(
+          `${r?.message || "Заказ обновлён"}. Возврат: ${new Intl.NumberFormat("ru-RU").format(refund)} ₽`,
         );
+      } else {
+        setSuccess(r?.message || "Заказ обновлён");
       }
-      if (Number(r?.refundAmount) > 0) {
-        parts.push(
-          `возврат ${new Intl.NumberFormat("ru-RU").format(Number(r.refundAmount))} ₽`,
-        );
-      }
-      setSuccess(parts.join(", "));
+      closeOrderEditor();
     } catch (e) {
-      setError(e.message || "Не удалось изменить заказ");
+      setError(e.message || "Не удалось обновить заказ");
+    } finally {
+      setOrderEditSaving(false);
     }
   };
 
@@ -530,9 +628,9 @@ const ProfilePage = () => {
                           <button
                             type="button"
                             className="btn btn-outline"
-                            onClick={() => editOrderFromCart(o.id)}
+                            onClick={() => openOrderEditor(o)}
                           >
-                            Редактировать из корзины
+                            Редактировать заказ
                           </button>
                           <button
                             type="button"
@@ -543,6 +641,21 @@ const ProfilePage = () => {
                           </button>
                         </div>
                       )}
+                      {String(o.payment_method || "") === "on_delivery" &&
+                        !["paid", "cancelled", "received"].includes(
+                          String(o.status || ""),
+                        ) && (
+                          <div className={styles.orderRow}>
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              disabled={topupSubmitting}
+                              onClick={() => payOrderOnline(o)}
+                            >
+                              Оплатить онлайн
+                            </button>
+                          </div>
+                        )}
                     </div>
                   ))}
                 </div>
@@ -590,6 +703,93 @@ const ProfilePage = () => {
           </>
         )}
       </div>
+
+      {orderEdit && (
+        <div className={styles.modalOverlay} onMouseDown={(e) => e.target === e.currentTarget && closeOrderEditor()}>
+          <div className={styles.modal} role="dialog" aria-modal="true">
+            <div className={styles.modalHeader}>
+              <h3 className={styles.modalTitle}>Редактирование заказа {orderEdit.order_number}</h3>
+              <button type="button" className={styles.modalCloseBtn} onClick={closeOrderEditor}>
+                Закрыть
+              </button>
+            </div>
+
+            <div className={styles.modalBody}>
+              <div className={styles.modalRow}>
+                <div className={styles.modalMeta}>
+                  <strong>Статус:</strong> {orderStatusLabel(orderEdit.status)}
+                </div>
+                <div className={styles.modalMeta}>
+                  <strong>Оплата:</strong>{" "}
+                  {String(orderEdit?.payment_method || "") === "on_delivery"
+                    ? "При получении"
+                    : "Онлайн"}
+                </div>
+              </div>
+
+              <div className={styles.modalActions}>
+                <button type="button" className="btn btn-outline" onClick={() => setProductPickerOpen(true)}>
+                  + Добавить товар
+                </button>
+              </div>
+
+              <div className={styles.editItems}>
+                {orderEditItems.map((it) => (
+                  <div key={it.id} className={styles.editItemRow}>
+                    <img
+                      className={styles.editItemImage}
+                      src={getImageUrl(it.image)}
+                      alt={it.name || `Товар #${it.id}`}
+                      onError={handleImageError}
+                    />
+                    <div className={styles.editItemName} title={it.name || String(it.id)}>
+                      {it.name || `Товар #${it.id}`}
+                    </div>
+                    <input
+                      className={styles.qtyInput}
+                      type="number"
+                      min={1}
+                      value={it.quantity}
+                      onChange={(e) => {
+                        const q = Math.max(1, Math.floor(Number(e.target.value) || 1));
+                        setOrderEditItems((prev) =>
+                          prev.map((x) => (x.id === it.id ? { ...x, quantity: q } : x)),
+                        );
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => setOrderEditItems((prev) => prev.filter((x) => x.id !== it.id))}
+                    >
+                      Удалить
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className={styles.modalFooter}>
+              <button type="button" className="btn btn-outline" onClick={closeOrderEditor} disabled={orderEditSaving}>
+                Отмена
+              </button>
+              <button type="button" className="btn btn-primary" onClick={saveOrderEdit} disabled={orderEditSaving}>
+                {orderEditSaving ? "Сохранение..." : "Сохранить"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ProductSearchModal
+        isOpen={productPickerOpen}
+        onClose={() => setProductPickerOpen(false)}
+        title="Добавить товар в заказ"
+        getSelectedQuantity={(p) =>
+          orderEditItems.find((x) => Number(x.id) === Number(p?.id))?.quantity || 0
+        }
+        onSetQuantity={setOrderItemQuantity}
+      />
     </Layout>
   );
 };

@@ -60,6 +60,23 @@
   color: var(--primary-color);
 }
 
+.navLinkBtn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--text-secondary);
+  font-weight: 500;
+  transition: color var(--transition-fast);
+  font: inherit;
+}
+
+.navLinkBtn:hover {
+  color: var(--primary-color);
+}
+
 .navIcons {
   display: flex;
   align-items: center;

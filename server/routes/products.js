@@ -24,5 +24,20 @@ router.put(
   authenticateToken,
   productController.updateProductReview,
 );
+router.delete(
+  "/:id/reviews/:reviewId",
+  authenticateToken,
+  productController.deleteProductReview,
+);
+router.delete(
+  "/reviews/:reviewId",
+  authenticateToken,
+  productController.deleteOwnReviewById,
+);
+router.put(
+  "/:id/reviews/:reviewId/reaction",
+  authenticateToken,
+  productController.setReviewReaction,
+);
 
 module.exports = router;

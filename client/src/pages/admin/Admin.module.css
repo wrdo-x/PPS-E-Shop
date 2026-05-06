@@ -1122,3 +1122,55 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+.entityEditItems {
+  display: grid;
+  gap: 8px;
+}
+
+.entityEditItemRow {
+  display: grid;
+  grid-template-columns: 52px 1fr 84px auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.entityOrderItemImage {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  border: 1px solid var(--medium-gray);
+  object-fit: cover;
+}
+
+.entityEditItemName {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.entityQtyInput {
+  width: 84px;
+  border: 1px solid var(--medium-gray);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.entityOrderEditMeta {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.entityOrderControl {
+  display: grid;
+  gap: 6px;
+}
+
+.entityOrderCheckbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

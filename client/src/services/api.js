@@ -159,9 +159,21 @@ class ApiService {
   updateProductReview(id, reviewId, payload) {
     return this.put(`/products/${id}/reviews/${reviewId}`, payload);
   }
+  deleteProductReview(id, reviewId) {
+    if (id === undefined || id === null || String(id).trim() === "") {
+      return this.delete(`/products/reviews/${reviewId}`);
+    }
+    return this.delete(`/products/${id}/reviews/${reviewId}`);
+  }
+  setProductReviewReaction(id, reviewId, reaction) {
+    return this.put(`/products/${id}/reviews/${reviewId}/reaction`, { reaction });
+  }
 
   createYooPayment(payload) {
     return this.post("/payments/create", payload);
+  }
+  createOrderTopupPayment(orderId, payload) {
+    return this.post(`/payments/orders/${orderId}/topup`, payload);
   }
 
   getOrderPaymentStatus(orderNumber) {
@@ -182,6 +194,9 @@ class ApiService {
 
   updateAdminOrderStatus(orderId, status) {
     return this.put(`/admin/orders/${orderId}/status`, { status });
+  }
+  editAdminOrder(orderId, payload) {
+    return this.put(`/admin/orders/${orderId}/edit`, payload);
   }
 
   getHeroSlides() {

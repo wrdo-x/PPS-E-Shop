@@ -7,7 +7,7 @@ import ProductLineItem from "../products/ProductLineItem";
 import { clearCart } from "../../features/cart/cartSlice";
 import styles from "./Header.module.css";
 
-const Header = () => {
+const Header = ({ onOpenCatalog, onSearchCatalog }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMiniCartOpen, setIsMiniCartOpen] = useState(false);
   const miniCartRef = useRef(null);
@@ -39,14 +39,21 @@ const Header = () => {
 
           {/* Поиск (скрывается на мобильных) */}
           <div className={styles.searchContainer}>
-            <SearchBar />
+            <SearchBar onSubmitQuery={onSearchCatalog} />
           </div>
 
           {/* Навигация */}
           <nav className={`${styles.nav} ${isMenuOpen ? styles.navOpen : ""}`}>
-            <Link to="/catalog" className={styles.navLink}>
+            <button
+              type="button"
+              className={styles.navLinkBtn}
+              onClick={() => {
+                setIsMenuOpen(false);
+                onOpenCatalog?.();
+              }}
+            >
               Каталог
-            </Link>
+            </button>
 
             {/* Иконки */}
             <div className={styles.navIcons}>
@@ -132,7 +139,7 @@ const Header = () => {
 
       {/* Мобильный поиск (показывается только на мобильных) */}
       <div className={styles.mobileSearch}>
-        <SearchBar />
+        <SearchBar onSubmitQuery={onSearchCatalog} />
       </div>
     </header>
   );

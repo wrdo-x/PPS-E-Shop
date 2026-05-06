@@ -257,6 +257,18 @@ const restoreProduct = async (req, res) => {
   }
 };
 
+function normalizeOrderItems(items) {
+  if (!Array.isArray(items)) return [];
+  return items
+    .map((item) => ({
+      id: Number(item?.id),
+      quantity: Math.max(0, Math.floor(Number(item?.quantity) || 0)),
+    }))
+    .filter(
+      (item) => Number.isFinite(item.id) && item.id > 0 && item.quantity > 0,
+    );
+}
+
 // Управление заказами
 const getOrders = async (req, res) => {
   try {
@@ -272,10 +284,18 @@ const getOrders = async (req, res) => {
         u.phone as user_phone,
         (SELECT json_agg(json_build_object(
           'id', oi.id,
+          'product_id', oi.product_id,
           'product_name', oi.product_name,
           'price', oi.price,
           'quantity', oi.quantity,
-          'total', oi.total
+          'total', oi.total,
+          'image_url', (
+            SELECT pi.image_url
+            FROM product_images pi
+            WHERE pi.product_id = oi.product_id
+            ORDER BY pi.is_main DESC, pi.id ASC
+            LIMIT 1
+          )
         )) FROM order_items oi WHERE oi.order_id = o.id) as items
       FROM orders o
       LEFT JOIN users u ON o.user_id = u.id
@@ -379,6 +399,154 @@ const updateOrderStatus = async (req, res) => {
   } catch (error) {
     await client.query("ROLLBACK");
     console.error("Ошибка при обновлении статуса заказа:", error);
+    return res.status(500).json({ error: "Ошибка сервера" });
+  } finally {
+    client.release();
+  }
+};
+
+const editOrder = async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const orderId = Number(req.params.id);
+    const paymentMethod =
+      req.body?.paymentMethod === "on_delivery" ? "on_delivery" : "card_online";
+    const forcePaid = req.body?.markAsPaid === true;
+    const requested = normalizeOrderItems(req.body?.items);
+
+    if (!Number.isFinite(orderId) || orderId <= 0) {
+      return res.status(400).json({ error: "Некорректный id заказа" });
+    }
+    if (!requested.length) {
+      return res.status(400).json({ error: "Заказ не может быть пустым" });
+    }
+
+    await client.query("BEGIN");
+    const orderResult = await client.query(
+      `SELECT id, user_id, status, total_amount
+       FROM orders
+       WHERE id = $1
+       LIMIT 1
+       FOR UPDATE`,
+      [orderId],
+    );
+    if (!orderResult.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Заказ не найден" });
+    }
+    const order = orderResult.rows[0];
+    if (["cancelled", "received", "delivered", "shipped"].includes(order.status)) {
+      await client.query("ROLLBACK");
+      return res
+        .status(400)
+        .json({ error: "Этот заказ уже нельзя редактировать" });
+    }
+
+    const oldLinesResult = await client.query(
+      `SELECT product_id, quantity, price
+       FROM order_items
+       WHERE order_id = $1`,
+      [orderId],
+    );
+    const oldMap = new Map();
+    for (const row of oldLinesResult.rows) {
+      oldMap.set(Number(row.product_id), {
+        quantity: Number(row.quantity) || 0,
+        price: Number(row.price) || 0,
+      });
+    }
+
+    const newMap = new Map(requested.map((r) => [r.id, r.quantity]));
+    const productIds = [...new Set([...oldMap.keys(), ...newMap.keys()])];
+    if (!productIds.length) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "Заказ не может быть пустым" });
+    }
+
+    const productsResult = await client.query(
+      `SELECT id, name, price, quantity, is_active
+       FROM products
+       WHERE id = ANY($1::int[])
+       FOR UPDATE`,
+      [productIds],
+    );
+    const productById = new Map(productsResult.rows.map((p) => [Number(p.id), p]));
+
+    for (const [pid, nextQty] of newMap.entries()) {
+      const p = productById.get(pid);
+      if (!p || !p.is_active) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ error: `Товар #${pid} недоступен` });
+      }
+      const prevQty = oldMap.get(pid)?.quantity || 0;
+      const delta = nextQty - prevQty;
+      if (delta > 0 && Number(p.quantity) < delta) {
+        await client.query("ROLLBACK");
+        return res
+          .status(400)
+          .json({ error: `Недостаточно товара "${p.name}" на складе` });
+      }
+    }
+
+    for (const pid of productIds) {
+      const prevQty = oldMap.get(pid)?.quantity || 0;
+      const nextQty = newMap.get(pid) || 0;
+      const delta = nextQty - prevQty;
+      if (delta > 0) {
+        await client.query(
+          "UPDATE products SET quantity = quantity - $1 WHERE id = $2",
+          [delta, pid],
+        );
+      } else if (delta < 0) {
+        await client.query(
+          "UPDATE products SET quantity = quantity + $1 WHERE id = $2",
+          [-delta, pid],
+        );
+      }
+    }
+
+    await client.query("DELETE FROM order_items WHERE order_id = $1", [orderId]);
+
+    let newTotal = 0;
+    for (const [pid, qty] of newMap.entries()) {
+      const p = productById.get(pid);
+      const old = oldMap.get(pid);
+      const unitPrice = old ? Number(old.price) : Number(p.price);
+      const lineTotal = unitPrice * qty;
+      newTotal += lineTotal;
+      await client.query(
+        `INSERT INTO order_items (order_id, product_id, product_name, price, quantity, total)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [orderId, pid, p.name, unitPrice, qty, lineTotal],
+      );
+    }
+
+    const extraCharge = Math.max(0, newTotal - Number(order.total_amount || 0));
+    const refundAmount = Math.max(0, Number(order.total_amount || 0) - newTotal);
+    // При росте суммы снимаем признак полной оплаты, пока не будет доплата.
+    const nextStatus = forcePaid ? "paid" : extraCharge > 0 ? "reserved" : order.status;
+
+    const updatedOrder = await client.query(
+      `UPDATE orders
+       SET total_amount = $1,
+           payment_method = $2,
+           status = $3,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $4
+       RETURNING id, order_number, status, total_amount, payment_method, updated_at`,
+      [newTotal, paymentMethod, nextStatus, orderId],
+    );
+
+    await client.query("COMMIT");
+    return res.json({
+      message: "Заказ обновлён администратором",
+      extraCharge,
+      refundAmount,
+      order: updatedOrder.rows[0],
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Ошибка при редактировании заказа админом:", error);
     return res.status(500).json({ error: "Ошибка сервера" });
   } finally {
     client.release();
@@ -543,6 +711,7 @@ module.exports = {
   deleteProduct,
   getOrders,
   updateOrderStatus,
+  editOrder,
   uploadProductImages,
   deleteProductImage,
   deleteProduct,

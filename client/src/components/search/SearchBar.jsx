@@ -5,7 +5,7 @@ import useDebounce from "../../hooks/useDebounce";
 import api from "../../services/api";
 import styles from "./SearchBar.module.css";
 
-const SearchBar = () => {
+const SearchBar = ({ onSubmitQuery }) => {
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -52,6 +52,11 @@ const SearchBar = () => {
   const handleSearch = (e) => {
     e.preventDefault();
     if (query.trim()) {
+      if (typeof onSubmitQuery === "function") {
+        onSubmitQuery(query.trim());
+        setIsOpen(false);
+        return;
+      }
       navigate(`/search?q=${encodeURIComponent(query)}`);
       setIsOpen(false);
     }

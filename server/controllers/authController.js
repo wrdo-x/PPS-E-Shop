@@ -554,8 +554,8 @@ const editOwnOrder = async (req, res) => {
 
     const extraCharge = Math.max(0, newTotal - Number(order.total_amount || 0));
     const refundAmount = Math.max(0, Number(order.total_amount || 0) - newTotal);
-    const nextStatus =
-      extraCharge > 0 && paymentMethod === "on_delivery" ? "reserved" : order.status;
+    // Если после правки сумма выросла, заказ нельзя считать полностью оплаченным.
+    const nextStatus = extraCharge > 0 ? "reserved" : order.status;
 
     const updatedOrder = await client.query(
       `UPDATE orders
@@ -572,7 +572,7 @@ const editOwnOrder = async (req, res) => {
     return res.json({
       message: "Заказ обновлён",
       extraCharge,
-      refundAmount: order.status === "paid" ? refundAmount : 0,
+      refundAmount,
       order: updatedOrder.rows[0],
     });
   } catch (error) {

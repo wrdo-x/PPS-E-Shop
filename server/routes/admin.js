@@ -70,6 +70,7 @@ router.put(
 // Управление заказами
 router.get("/orders", adminController.getOrders);
 router.put("/orders/:id/status", adminController.updateOrderStatus);
+router.put("/orders/:id/edit", adminController.editOrder);
 
 // Hero banner (кастомные слайды)
 router.get("/hero/slides", heroController.getHeroSlidesAdmin);
