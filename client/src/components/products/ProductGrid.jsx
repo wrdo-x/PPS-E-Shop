@@ -9,6 +9,7 @@ const ProductGrid = ({
   error,
   renderActions,
   emptyLabel = "Товары не найдены",
+  openCardsInNewTab = false,
 }) => {
   if (loading) {
     return (
@@ -49,6 +50,7 @@ const ProductGrid = ({
           key={product.id}
           product={product}
           actions={renderActions ? renderActions(product) : null}
+          openInNewTab={openCardsInNewTab}
         />
       ))}
     </div>

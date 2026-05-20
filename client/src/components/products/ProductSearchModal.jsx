@@ -355,6 +355,7 @@ const ProductSearchModal = ({
               products={visibleProducts}
               loading={loading}
               error=""
+              openCardsInNewTab
               renderActions={(p) => {
                 if (typeof onSetQuantity === "function") {
                   const qty = Math.max(0, Number(getSelectedQuantity?.(p) || 0));

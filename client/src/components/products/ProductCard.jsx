@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import styles from "./ProductCard.module.css";
 import { getImageUrl, handleImageError } from "../../utils/imageHelper";
 
-const ProductCard = ({ product, actions = null }) => {
+const ProductCard = ({ product, actions = null, openInNewTab = false }) => {
   const {
     id,
     name,
@@ -18,7 +18,12 @@ const ProductCard = ({ product, actions = null }) => {
 
   return (
     <div className={styles.card}>
-      <Link to={`/product/${id}`} className={styles.link}>
+      <Link
+        to={`/product/${id}`}
+        className={styles.link}
+        target={openInNewTab ? "_blank" : undefined}
+        rel={openInNewTab ? "noopener noreferrer" : undefined}
+      >
         <div className={styles.imageContainer}>
           <img
             src={getImageUrl(product.image)}
