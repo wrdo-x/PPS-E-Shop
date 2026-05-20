@@ -1,5 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import cartReducer, { hydrateCart } from "../features/cart/cartSlice";
+import favoritesReducer from "../features/favorites/favoritesSlice";
+import toastReducer from "../features/toast/toastSlice";
 
 function loadCartFromStorage() {
   try {
@@ -15,6 +17,8 @@ function loadCartFromStorage() {
 export const store = configureStore({
   reducer: {
     cart: cartReducer,
+    favorites: favoritesReducer,
+    toast: toastReducer,
   },
 });
 

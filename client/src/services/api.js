@@ -214,6 +214,30 @@ class ApiService {
   deleteAdminHeroSlide(id) {
     return this.delete(`/admin/hero/slides/${id}`);
   }
+
+  getAdminPromotions() {
+    return this.get("/admin/promotions");
+  }
+
+  createAdminPromotion(payload) {
+    return this.post("/admin/promotions", payload);
+  }
+
+  cancelAdminPromotion(id) {
+    return this.delete(`/admin/promotions/${id}`);
+  }
+
+  getFavoriteIds() {
+    return this.get("/auth/favorites/ids");
+  }
+
+  getFavorites() {
+    return this.get("/auth/favorites");
+  }
+
+  toggleFavorite(productId) {
+    return this.post(`/auth/favorites/${productId}/toggle`, {});
+  }
 }
 
 export { API_ORIGIN, API_BASE_URL };

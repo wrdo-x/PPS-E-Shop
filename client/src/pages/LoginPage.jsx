@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import toast from "../features/toast/toast";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import Layout from "../components/layout/Layout";
 import api from "../services/api";
@@ -7,6 +8,8 @@ import {
   getAccessToken,
   setAuthSession,
 } from "../utils/authStorage";
+import { store } from "../app/store";
+import { hydrateFavorites } from "../features/favorites/FavoritesBootstrap";
 
 const LoginPage = () => {
   const navigate = useNavigate();
@@ -15,7 +18,6 @@ const LoginPage = () => {
     email: "",
     password: "",
   });
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -26,6 +28,12 @@ const LoginPage = () => {
     navigate(user?.role === "admin" ? "/admin" : "/profile", { replace: true });
   }, [navigate]);
 
+  useEffect(() => {
+    if (location.state?.message) {
+      toast.info(location.state.message);
+    }
+  }, [location.state?.message]);
+
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -35,7 +43,6 @@ const LoginPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
     setLoading(true);
 
     try {
@@ -45,6 +52,7 @@ const LoginPage = () => {
         refreshToken: data.refreshToken,
         user: data.user,
       });
+      await hydrateFavorites(store.dispatch);
 
       // Перенаправляем в зависимости от роли
       if (data.user.role === "admin") {
@@ -53,7 +61,7 @@ const LoginPage = () => {
         navigate(location.state?.from || "/profile");
       }
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     } finally {
       setLoading(false);
     }
@@ -64,12 +72,6 @@ const LoginPage = () => {
       <div className={styles.authContainer}>
         <div className={styles.authCard}>
           <h1 className={styles.authTitle}>Вход в аккаунт</h1>
-          {location.state?.message && (
-            <div className={styles.error}>{location.state.message}</div>
-          )}
-
-          {error && <div className={styles.error}>{error}</div>}
-
           <form onSubmit={handleSubmit} className={styles.authForm}>
             <div className={styles.formGroup}>
               <label htmlFor="email">Email</label>

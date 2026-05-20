@@ -3,7 +3,13 @@ import ProductCard from "./ProductCard";
 import ProductSkeleton from "./ProductSkeleton";
 import styles from "./ProductGrid.module.css";
 
-const ProductGrid = ({ products, loading, error, renderActions }) => {
+const ProductGrid = ({
+  products,
+  loading,
+  error,
+  renderActions,
+  emptyLabel = "Товары не найдены",
+}) => {
   if (loading) {
     return (
       <div className={styles.grid}>
@@ -31,7 +37,7 @@ const ProductGrid = ({ products, loading, error, renderActions }) => {
   if (!products || products.length === 0) {
     return (
       <div className={styles.empty}>
-        <p>😕 Товары не найдены</p>
+        <p>😕 {emptyLabel}</p>
       </div>
     );
   }

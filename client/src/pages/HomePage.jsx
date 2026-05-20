@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
+import toast from "../features/toast/toast";
 import Layout from "../components/layout/Layout";
 import HeroBanner from "../components/home/HeroBanner";
 import ProductGrid from "../components/products/ProductGrid";
 import api from "../services/api";
-import ProductCartActions from "../features/cart/ProductCartActions";
+import ProductCardActions from "../components/products/ProductCardActions";
 import styles from "./HomePage.module.css";
 
 const HomePage = () => {
@@ -11,7 +12,6 @@ const HomePage = () => {
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [featuredLoading, setFeaturedLoading] = useState(true);
-  const [error, setError] = useState(null);
 
   useEffect(() => {
     const loadProducts = async () => {
@@ -24,10 +24,9 @@ const HomePage = () => {
           sort: "popular",
         });
         setProducts(data.products || []);
-        setError(null);
-      } catch (err) {
+              } catch (err) {
         console.error("Ошибка загрузки товаров:", err);
-        setError("Не удалось загрузить товары");
+        toast.error("Не удалось загрузить товары");
       } finally {
         setLoading(false);
       }
@@ -59,8 +58,8 @@ const HomePage = () => {
           <ProductGrid
             products={products}
             loading={loading}
-            error={error}
-            renderActions={(p) => <ProductCartActions product={p} />}
+            error=""
+            renderActions={(p) => <ProductCardActions product={p} />}
           />
         </section>
 
@@ -69,7 +68,7 @@ const HomePage = () => {
           <ProductGrid
             products={featuredProducts}
             loading={featuredLoading}
-            renderActions={(p) => <ProductCartActions product={p} />}
+            renderActions={(p) => <ProductCardActions product={p} />}
           />
         </section>
       </div>

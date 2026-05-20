@@ -1,4 +1,5 @@
 const pool = require("../config/database");
+const { syncPromotions } = require("../utils/promotions");
 const { specNumericExpr, specTextExpr } = require("../utils/specificationsSql");
 const jwt = require("jsonwebtoken");
 const { JWT_SECRET } = require("../middleware/auth");
@@ -32,6 +33,7 @@ async function getCategorySpecMeta(categoryId) {
 // Получить все товары
 const getProducts = async (req, res) => {
   try {
+    await syncPromotions();
     const {
       page = 1,
       limit = 12,
@@ -301,6 +303,7 @@ const getProducts = async (req, res) => {
  */
 const validateCartStock = async (req, res) => {
   try {
+    await syncPromotions();
     const { items } = req.body || {};
     if (!Array.isArray(items) || items.length === 0) {
       return res.json({ items: [], allOk: true });
@@ -348,6 +351,7 @@ const validateCartStock = async (req, res) => {
 // Получить один товар
 const getProductById = async (req, res) => {
   try {
+    await syncPromotions();
     const { id } = req.params;
 
     const query = `
@@ -386,6 +390,7 @@ const getProductById = async (req, res) => {
 // Поиск товаров
 const searchProducts = async (req, res) => {
   try {
+    await syncPromotions();
     const { q } = req.query;
 
     if (!q || q.length < 2) {
@@ -431,6 +436,7 @@ const searchProducts = async (req, res) => {
 // Получить популярные товары
 const getFeaturedProducts = async (req, res) => {
   try {
+    await syncPromotions();
     const query = `
       SELECT 
         p.id,

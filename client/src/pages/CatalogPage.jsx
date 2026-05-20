@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import toast from "../features/toast/toast";
 import {
   Link,
   useNavigate,
@@ -8,7 +9,7 @@ import {
 import Layout from "../components/layout/Layout";
 import ProductGrid from "../components/products/ProductGrid";
 import CatalogSidebar from "../components/catalog/CatalogSidebar";
-import ProductCartActions from "../features/cart/ProductCartActions";
+import ProductCardActions from "../components/products/ProductCardActions";
 import api from "../services/api";
 import styles from "./CatalogPage.module.css";
 
@@ -26,7 +27,6 @@ const CatalogPage = () => {
   const [specFilters, setSpecFilters] = useState({});
   const [sort, setSort] = useState("popular");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   const prevCategoryRef = useRef(null);
 
@@ -96,7 +96,6 @@ const CatalogPage = () => {
   useEffect(() => {
     const loadProducts = async () => {
       setLoading(true);
-      setError("");
       try {
         const specParams = {};
         for (const [k, v] of Object.entries(specFilters || {})) {
@@ -121,7 +120,7 @@ const CatalogPage = () => {
         });
         setProducts(data.products || []);
       } catch (e) {
-        setError(e.message || "Не удалось загрузить каталог");
+        toast.error(e.message || "Не удалось загрузить каталог");
       } finally {
         setLoading(false);
       }
@@ -231,8 +230,8 @@ const CatalogPage = () => {
                 <ProductGrid
                   products={products}
                   loading={loading}
-                  error={error}
-                  renderActions={(p) => <ProductCartActions product={p} />}
+                  error=""
+                  renderActions={(p) => <ProductCardActions product={p} />}
                 />
               </section>
             </>
@@ -273,8 +272,8 @@ const CatalogPage = () => {
                 <ProductGrid
                   products={products}
                   loading={loading}
-                  error={error}
-                  renderActions={(p) => <ProductCartActions product={p} />}
+                  error=""
+                  renderActions={(p) => <ProductCardActions product={p} />}
                 />
               </div>
             </div>

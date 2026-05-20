@@ -5,6 +5,7 @@ import SidebarMenu from "../common/SidebarMenu";
 const links = [
   { to: "/admin", label: "Дашборд" },
   { to: "/admin/products", label: "Управление товарами" },
+  { to: "/admin/discounts", label: "Скидки" },
   { to: "/admin/categories", label: "Категории и бренды" },
   { to: "/admin/orders", label: "Управление заказами" },
   { to: "/admin/hero", label: "HeroBanner" },

@@ -1,18 +1,16 @@
 import { useState, useCallback } from "react";
+import toast from "../features/toast/toast";
 
 const useSubmitProtection = (asyncFn) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState(null);
 
   const execute = useCallback(
     async (...args) => {
       if (isSubmitting) {
-        console.log("⏳ Предотвращен повторный вызов");
         return;
       }
 
       setIsSubmitting(true);
-      setError(null);
 
       try {
         const result = await asyncFn(...args);
@@ -23,7 +21,7 @@ const useSubmitProtection = (asyncFn) => {
 
         return result;
       } catch (err) {
-        setError(err.message);
+        toast.error(err.message || "Ошибка операции");
         setIsSubmitting(false);
         throw err;
       }
@@ -33,9 +31,8 @@ const useSubmitProtection = (asyncFn) => {
 
   return {
     isSubmitting,
-    error,
     execute,
-    resetError: () => setError(null),
+    resetError: () => {},
   };
 };
 

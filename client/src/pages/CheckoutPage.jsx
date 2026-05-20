@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import toast from "../features/toast/toast";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useSearchParams } from "react-router-dom";
 import { store } from "../app/store";
@@ -29,11 +30,9 @@ const CheckoutPage = () => {
   const dispatch = useDispatch();
   const [searchParams] = useSearchParams();
   const { items, totalAmount } = useSelector((s) => s.cart);
-  const [stockMessage, setStockMessage] = useState(null);
   const [checking, setChecking] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState("card_online");
   const [pickupMethod] = useState("pickup");
-  const [success, setSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [activeOrderNumber, setActiveOrderNumber] = useState(() => {
     return searchParams.get("order") || localStorage.getItem(LAST_ORDER_KEY) || "";
@@ -54,15 +53,13 @@ const CheckoutPage = () => {
         const r = await syncCartStock(dispatch, cartItems);
         if (cancelled) return;
         if (!r.allOk) {
-          setStockMessage(
+          toast.info(
             "Наличие изменилось: количество в заказе приведено к доступному на складе.",
           );
-        } else {
-          setStockMessage(null);
         }
       } catch {
         if (!cancelled) {
-          setStockMessage(
+          toast.error(
             "Не удалось проверить остатки. Повторите попытку или вернитесь в корзину.",
           );
         }
@@ -84,19 +81,17 @@ const CheckoutPage = () => {
       setActiveOrderStatus(status);
 
       if (status === "paid") {
-        setSuccess(`Заказ ${orderNumber} оплачен. Спасибо!`);
-        setStockMessage(null);
+        toast.success(`Заказ ${orderNumber} оплачен. Спасибо!`);
         dispatch(clearCart());
       } else if (status === "reserved") {
-        setSuccess(`Заказ ${orderNumber} зарезервирован. Оплата при получении.`);
-        setStockMessage(null);
+        toast.success(`Заказ ${orderNumber} зарезервирован. Оплата при получении.`);
         dispatch(clearCart());
       } else if (status === "cancelled") {
-        setStockMessage(`Платеж по заказу ${orderNumber} отменен.`);
+        toast.info(`Платеж по заказу ${orderNumber} отменен.`);
       }
     } catch (e) {
       setActiveOrderStatus("");
-      setStockMessage(e?.message || "Не удалось получить статус оплаты заказа.");
+      toast.error(e?.message || "Не удалось получить статус оплаты заказа.");
     } finally {
       if (!silent) setStatusLoading(false);
     }
@@ -127,7 +122,6 @@ const CheckoutPage = () => {
     e.preventDefault();
     if (!canSubmit) return;
     setSubmitting(true);
-    setSuccess("");
     try {
       const response = await api.createYooPayment({
         paymentMethod,
@@ -149,19 +143,17 @@ const CheckoutPage = () => {
 
       setActiveOrderStatus(response?.order?.status || "");
       if ((response?.order?.status || "") === "reserved") {
-        setSuccess(
+        toast.success(
           `Заказ ${response?.order?.order_number || ""} зарезервирован. Оплата при получении. Способ получения: Самовывоз.`,
         );
       } else {
-        setSuccess(
+        toast.success(
           `Заказ ${response?.order?.order_number || ""} оформлен. Способ получения: Самовывоз.`,
         );
       }
       dispatch(clearCart());
     } catch (error) {
-      setStockMessage(
-        error?.message || "Не удалось создать платеж. Попробуйте еще раз.",
-      );
+      toast.error(error?.message || "Не удалось создать платеж. Попробуйте еще раз.");
     } finally {
       setSubmitting(false);
     }
@@ -175,18 +167,6 @@ const CheckoutPage = () => {
 
           {checking && (
             <p className={styles.muted}>Проверка наличия на складе…</p>
-          )}
-
-          {stockMessage && (
-            <div className={styles.alert} role="status">
-              {stockMessage}
-            </div>
-          )}
-
-          {success && (
-            <div className={styles.success} role="status">
-              {success}
-            </div>
           )}
 
           {activeOrderNumber && (

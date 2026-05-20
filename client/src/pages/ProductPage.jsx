@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import toast from "../features/toast/toast";
 import { Link, useParams } from "react-router-dom";
 import Layout from "../components/layout/Layout";
 import api from "../services/api";
 import { getImageUrl, handleImageError } from "../utils/imageHelper";
 import ProductCartActions from "../features/cart/ProductCartActions";
+import FavoriteButton from "../features/favorites/FavoriteButton";
 import { getAccessToken } from "../utils/authStorage";
 import {
   buildSpecKeyLabelMap,
@@ -51,7 +53,6 @@ const ProductPage = () => {
   const { id } = useParams();
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [reviews, setReviews] = useState([]);
   const [reviewStats, setReviewStats] = useState({ avg_rating: 0, total_reviews: 0 });
@@ -65,8 +66,6 @@ const ProductPage = () => {
     comment: "",
   });
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
-  const [reviewError, setReviewError] = useState("");
-  const [reviewSuccess, setReviewSuccess] = useState("");
   const [reviewEditModalOpen, setReviewEditModalOpen] = useState(false);
 
   useEffect(() => {
@@ -74,8 +73,7 @@ const ProductPage = () => {
     const load = async () => {
       if (!id) return;
       setLoading(true);
-      setError(null);
-      try {
+            try {
         const data = await api.getProductById(id);
         if (!cancelled) {
           setProduct(data);
@@ -83,7 +81,7 @@ const ProductPage = () => {
         }
       } catch (e) {
         if (!cancelled) {
-          setError(e.message || "Не удалось загрузить товар");
+          toast.error(e.message || "Не удалось загрузить товар");
           setProduct(null);
         }
       } finally {
@@ -131,10 +129,8 @@ const ProductPage = () => {
   }, [id]);
 
   const saveReview = async () => {
-    setReviewError("");
-    setReviewSuccess("");
     if (!getAccessToken()) {
-      setReviewError("Требуется авторизация, чтобы оставить отзыв.");
+      toast.error("Требуется авторизация, чтобы оставить отзыв.");
       return false;
     }
     const rating = Number(reviewForm.rating);
@@ -143,11 +139,11 @@ const ProductPage = () => {
     const cons = String(reviewForm.cons || "").trim();
     const comment = String(reviewForm.comment || "").trim();
     if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
-      setReviewError("Оценка должна быть от 1 до 5.");
+      toast.error("Оценка должна быть от 1 до 5.");
       return false;
     }
     if (!comment) {
-      setReviewError("Введите текст отзыва.");
+      toast.error("Введите текст отзыва.");
       return false;
     }
     setReviewSubmitting(true);
@@ -160,15 +156,15 @@ const ProductPage = () => {
           cons,
           comment,
         });
-        setReviewSuccess("Отзыв обновлен.");
+        toast.success("Отзыв обновлен.");
       } else {
         await api.addProductReview(id, { rating, usage_period, pros, cons, comment });
-        setReviewSuccess("Отзыв добавлен.");
+        toast.success("Отзыв добавлен.");
       }
       await reloadReviews();
       return true;
     } catch (err) {
-      setReviewError(err.message || "Не удалось сохранить отзыв.");
+      toast.error(err.message || "Не удалось сохранить отзыв.");
       return false;
     } finally {
       setReviewSubmitting(false);
@@ -184,17 +180,15 @@ const ProductPage = () => {
     if (!myReview?.id) return;
     const ok = window.confirm("Удалить ваш отзыв? Это действие нельзя отменить.");
     if (!ok) return;
-    setReviewError("");
-    setReviewSuccess("");
     setReviewSubmitting(true);
     try {
       await api.deleteProductReview(id, myReview.id);
       setReviewForm({ rating: 5, usage_period: "", pros: "", cons: "", comment: "" });
-      setReviewSuccess("Отзыв удалён.");
+      toast.success("Отзыв удалён.");
       await reloadReviews();
       return true;
     } catch (err) {
-      setReviewError(err.message || "Не удалось удалить отзыв.");
+      toast.error(err.message || "Не удалось удалить отзыв.");
       return false;
     } finally {
       setReviewSubmitting(false);
@@ -203,14 +197,14 @@ const ProductPage = () => {
 
   const setReaction = async (reviewId, nextReaction) => {
     if (!getAccessToken()) {
-      setReviewError("Требуется авторизация, чтобы оценивать отзывы.");
+      toast.error("Требуется авторизация, чтобы оценивать отзывы.");
       return;
     }
     try {
       await api.setProductReviewReaction(id, reviewId, nextReaction);
       await reloadReviews();
     } catch (err) {
-      setReviewError(err.message || "Не удалось обновить реакцию.");
+      toast.error(err.message || "Не удалось обновить реакцию.");
     }
   };
 
@@ -321,13 +315,13 @@ const ProductPage = () => {
     );
   }
 
-  if (error || !product) {
+  if (!product) {
     return (
       <Layout>
         <div className="container">
           <div className={styles.page}>
             <div className={styles.errorBox}>
-              <p>{error || "Товар не найден"}</p>
+              <p>Товар не найден</p>
               <p>
                 <Link to="/">На главную</Link>
               </p>
@@ -457,6 +451,7 @@ const ProductPage = () => {
               </p>
 
               <div className={styles.actions}>
+                <FavoriteButton productId={product.id} size="md" />
                 <ProductCartActions
                   product={cartProduct}
                   addToCartLabel="Добавить в корзину"
@@ -698,9 +693,7 @@ const ProductPage = () => {
                     </form>
                   )}
                 </div>
-                {reviewError && <div className={styles.reviewError}>{reviewError}</div>}
-                {reviewSuccess && <div className={styles.reviewSuccess}>{reviewSuccess}</div>}
-                {reviewsLoading ? (
+                                                {reviewsLoading ? (
                   <p className={styles.emptySpecs}>Загрузка отзывов...</p>
                 ) : otherReviews.length === 0 ? (
                   <p className={styles.emptySpecs}>Пока нет отзывов по этому товару.</p>

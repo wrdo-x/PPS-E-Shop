@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import toast from "../../features/toast/toast";
 import { useNavigate } from "react-router-dom";
 import AdminLayout from "../../components/admin/AdminLayout";
 import { getImageUrl, handleImageError } from "../../utils/imageHelper"; // Импортируем хелперы
@@ -11,8 +12,6 @@ const ProductsPage = () => {
   const [products, setProducts] = useState([]);
   const [filteredProducts, setFilteredProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   // Состояние для поиска и фильтрации
   const [searchTerm, setSearchTerm] = useState("");
@@ -39,10 +38,9 @@ const ProductsPage = () => {
         : `/admin/products/${productId}`;
     await api.delete(endpoint);
 
-    setSuccess(`Товар удален`);
+    toast.success(`Товар удален`);
     await fetchProducts();
-    setTimeout(() => setSuccess(""), 3000);
-  };
+      };
 
   const {
     isSubmitting,
@@ -127,7 +125,7 @@ const ProductsPage = () => {
       const data = await api.getProducts({ limit: 1000, includeInactive: true });
       setProducts(data.products || []);
     } catch (err) {
-      setError("Ошибка при загрузке товаров");
+      toast.error("Ошибка при загрузке товаров");
     } finally {
       setLoading(false);
     }
@@ -164,13 +162,11 @@ const ProductsPage = () => {
     try {
       await api.put(`/admin/products/${id}/restore`);
 
-      setSuccess(`Товар восстановлен`);
+      toast.success(`Товар восстановлен`);
       await fetchProducts();
-      setTimeout(() => setSuccess(""), 3000);
-    } catch (err) {
-      setError(err.message);
-      setTimeout(() => setError(""), 3000);
-    }
+          } catch (err) {
+      toast.error(err.message);
+          }
   };
 
   const brandsById = useMemo(() => {
@@ -267,9 +263,7 @@ const ProductsPage = () => {
           </button>
         </div>
 
-        {error && <div className={styles.error}>{error}</div>}
-        {success && <div className={styles.success}>{success}</div>}
-
+                
         {/* Панель поиска и фильтров */}
         <div className={styles.filtersPanel}>
           <div className={styles.searchBox}>

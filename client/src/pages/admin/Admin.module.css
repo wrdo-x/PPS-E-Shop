@@ -1174,3 +1174,55 @@
   align-items: center;
   gap: 8px;
 }
+
+.promoHint {
+  margin: 0 0 var(--spacing-md);
+  color: var(--text-muted, #64748b);
+  font-size: 0.95rem;
+  max-width: 720px;
+}
+
+.promoLabel {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.promoSelected {
+  padding: 10px 12px;
+  border-radius: var(--border-radius-sm);
+  background: rgba(52, 152, 219, 0.08);
+  border: 1px solid rgba(52, 152, 219, 0.25);
+}
+
+.promoPresetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.promoPresetBtn,
+.promoPresetBtnActive {
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.promoPresetBtn {
+  border: 1px solid var(--medium-gray);
+  background: var(--white);
+}
+
+.promoPresetBtnActive {
+  border: 1px solid var(--primary-color);
+  background: rgba(52, 152, 219, 0.12);
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+.heroForm select {
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--medium-gray);
+  border-radius: var(--border-radius-sm);
+  font-size: 1rem;
+}

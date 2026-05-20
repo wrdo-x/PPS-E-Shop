@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import api from "../services/api";
+import toast from "../features/toast/toast";
 
 const useProducts = (params = {}) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [pagination, setPagination] = useState({
     page: 1,
     totalPages: 1,
@@ -18,9 +18,8 @@ const useProducts = (params = {}) => {
         const data = await api.getProducts(params);
         setProducts(data.products || []);
         setPagination(data.pagination || { page: 1, totalPages: 1, totalItems: 0 });
-        setError(null);
       } catch (err) {
-        setError(err.message || "Ошибка при загрузке товаров");
+        toast.error(err.message || "Ошибка при загрузке товаров");
       } finally {
         setLoading(false);
       }
@@ -29,7 +28,7 @@ const useProducts = (params = {}) => {
     fetchProducts();
   }, [JSON.stringify(params)]);
 
-  return { products, loading, error, pagination };
+  return { products, loading, error: null, pagination };
 };
 
 export default useProducts;

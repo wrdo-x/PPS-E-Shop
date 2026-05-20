@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import toast from "../../features/toast/toast";
 import { useNavigate } from "react-router-dom";
 import AdminLayout from "../../components/admin/AdminLayout";
 import api from "../../services/api";
@@ -8,7 +9,6 @@ const AdminDashboard = () => {
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   const fetchStats = useCallback(async () => {
     try {
@@ -19,7 +19,7 @@ const AdminDashboard = () => {
         navigate("/");
         return;
       }
-      setError(err.message);
+      toast.error(err.message);
     } finally {
       setLoading(false);
     }
@@ -37,8 +37,7 @@ const AdminDashboard = () => {
   return (
     <AdminLayout>
       {loading && <div className={styles.loading}>Загрузка...</div>}
-      {!loading && error && <div className={styles.error}>{error}</div>}
-      {!loading && !error && stats && (
+      {!loading && stats && (
         <>
           <h1 className={styles.adminTitle}>Панель администратора</h1>
 

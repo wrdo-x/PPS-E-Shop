@@ -15,13 +15,18 @@ import EditProductPage from "./pages/admin/EditProductPage";
 import CategoriesAdminPage from "./pages/admin/CategoriesAdminPage";
 import OrdersPage from "./pages/admin/OrdersPage";
 import HeroAdminPage from "./pages/admin/HeroAdminPage";
+import DiscountsAdminPage from "./pages/admin/DiscountsAdminPage";
 import RequireAuth from "./components/auth/RequireAuth";
+import FavoritesBootstrap from "./features/favorites/FavoritesBootstrap";
+import ToastContainer from "./components/toast/ToastContainer";
 
 import "./styles/global.css";
 
 function App() {
   return (
     <Router>
+      <FavoritesBootstrap />
+      <ToastContainer />
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/catalog" element={<CatalogPage />} />
@@ -60,6 +65,7 @@ function App() {
         <Route path="/admin/categories" element={<CategoriesAdminPage />} />
         <Route path="/admin/orders" element={<OrdersPage />} />
         <Route path="/admin/hero" element={<HeroAdminPage />} />
+        <Route path="/admin/discounts" element={<DiscountsAdminPage />} />
       </Routes>
     </Router>
   );

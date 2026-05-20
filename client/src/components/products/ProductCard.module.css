@@ -90,11 +90,12 @@
   margin-top: auto;
   padding: 0 var(--spacing-md) var(--spacing-md);
   display: flex;
-  justify-content: center;
+  justify-content: stretch;
   align-items: flex-end;
   position: relative;
   z-index: 2;
   isolation: isolate;
+  width: 100%;
 }
 
 .title {

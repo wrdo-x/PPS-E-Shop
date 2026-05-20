@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useCallback } from "react";
+import toast from "../../features/toast/toast";
 import { useNavigate } from "react-router-dom";
 import { useDropzone } from "react-dropzone";
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -18,7 +19,6 @@ import {
 
 const AddProductPage = () => {
   const navigate = useNavigate();
-  const [success, setSuccess] = useState("");
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
   const [files, setFiles] = useState([]);
@@ -185,13 +185,12 @@ const AddProductPage = () => {
       }
     }
 
-    setSuccess("✅ Товар успешно создан!");
+    toast.success("✅ Товар успешно создан!");
     setTimeout(() => navigate("/admin/products"), 2000);
   };
 
   const {
     isSubmitting,
-    error: submitError,
     execute,
   } = useSubmitProtection(createProduct);
 
@@ -214,14 +213,6 @@ const AddProductPage = () => {
     <AdminLayout>
         <h1 className={styles.adminTitle}>Добавление товара</h1>
 
-        {/* Показываем ошибки */}
-        {submitError && (
-          <div className={styles.error}>
-            <strong>❌ Ошибка:</strong> {submitError}
-          </div>
-        )}
-
-        {success && <div className={styles.success}>{success}</div>}
 
         <form onSubmit={onSubmit} className={styles.productForm}>
           <div className={styles.formGrid}>

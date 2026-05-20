@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from "react";
+import toast from "../features/toast/toast";
 import { useNavigate, Link } from "react-router-dom";
 import Layout from "../components/layout/Layout";
 import api from "../services/api";
 import styles from "./AuthPage.module.css";
 import { getAccessToken, setAuthSession } from "../utils/authStorage";
+import { store } from "../app/store";
+import { hydrateFavorites } from "../features/favorites/FavoritesBootstrap";
 import {
   formatRuPhonePretty,
   isValidName,
@@ -21,7 +24,6 @@ const RegisterPage = () => {
     phone: "",
   });
   const [fieldErrors, setFieldErrors] = useState({});
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -96,7 +98,6 @@ const RegisterPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
     if (!validate()) return;
     setLoading(true);
 
@@ -113,13 +114,14 @@ const RegisterPage = () => {
         refreshToken: data.refreshToken,
         user: data.user,
       });
+      await hydrateFavorites(store.dispatch);
 
       navigate("/profile");
     } catch (err) {
       if (err?.payload?.errors && Array.isArray(err.payload.errors)) {
-        setError(err.payload.errors[0]?.msg || err.message);
+        toast.error(err.payload.errors[0]?.msg || err.message);
       } else {
-        setError(err.message);
+        toast.error(err.message);
       }
     } finally {
       setLoading(false);
@@ -132,8 +134,7 @@ const RegisterPage = () => {
         <div className={styles.authCard}>
           <h1 className={styles.authTitle}>Регистрация</h1>
 
-          {error && <div className={styles.error}>{error}</div>}
-
+          
           <form onSubmit={handleSubmit} className={styles.authForm}>
             <div className={styles.formGroup}>
               <label htmlFor="first_name">Имя *</label>

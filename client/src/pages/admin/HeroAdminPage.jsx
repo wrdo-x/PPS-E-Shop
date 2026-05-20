@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import toast from "../../features/toast/toast";
 import { useNavigate } from "react-router-dom";
 import AdminLayout from "../../components/admin/AdminLayout";
 import api from "../../services/api";
@@ -8,7 +9,6 @@ const HeroAdminPage = () => {
   const navigate = useNavigate();
   const [slides, setSlides] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     title: "",
@@ -21,12 +21,11 @@ const HeroAdminPage = () => {
 
   const load = async () => {
     setLoading(true);
-    setError("");
     try {
       const data = await api.getAdminHeroSlides();
       setSlides(Array.isArray(data?.customSlides) ? data.customSlides : []);
     } catch (e) {
-      setError(e.message || "Не удалось загрузить слайды");
+      toast.error(e.message || "Не удалось загрузить слайды");
     } finally {
       setLoading(false);
     }
@@ -44,11 +43,10 @@ const HeroAdminPage = () => {
   const submit = async (e) => {
     e.preventDefault();
     if (!form.image) {
-      setError("Выберите изображение");
+      toast.error("Выберите изображение");
       return;
     }
     setSaving(true);
-    setError("");
     try {
       const fd = new FormData();
       fd.append("image", form.image);
@@ -68,7 +66,7 @@ const HeroAdminPage = () => {
       });
       await load();
     } catch (e2) {
-      setError(e2.message || "Не удалось добавить слайд");
+      toast.error(e2.message || "Не удалось добавить слайд");
     } finally {
       setSaving(false);
     }
@@ -76,20 +74,18 @@ const HeroAdminPage = () => {
 
   const remove = async (id) => {
     if (!window.confirm("Удалить слайд?")) return;
-    setError("");
     try {
       await api.deleteAdminHeroSlide(id);
       await load();
     } catch (e) {
-      setError(e.message || "Не удалось удалить слайд");
+      toast.error(e.message || "Не удалось удалить слайд");
     }
   };
 
   return (
     <AdminLayout>
       <h1 className={styles.adminTitle}>HeroBanner</h1>
-      {error && <div className={styles.error}>{error}</div>}
-      <div className={styles.adminSection}>
+            <div className={styles.adminSection}>
         <h2 className={styles.sectionTitle}>Добавить слайд</h2>
         <form className={styles.heroForm} onSubmit={submit}>
           <input

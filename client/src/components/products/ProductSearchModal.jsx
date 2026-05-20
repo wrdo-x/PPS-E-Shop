@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import toast from "../../features/toast/toast";
 import ProductGrid from "../products/ProductGrid";
 import api from "../../services/api";
-import ProductCartActions from "../../features/cart/ProductCartActions";
+import ProductCardActions from "./ProductCardActions";
 import styles from "./ProductSearchModal.module.css";
 
 function isSafeKey(key) {
@@ -43,7 +44,6 @@ const ProductSearchModal = ({
   const [sort, setSort] = useState("popular");
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery || "");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   const prevCategoryRef = useRef(null);
 
@@ -97,7 +97,6 @@ const ProductSearchModal = ({
     if (!isOpen) return;
     const loadProducts = async () => {
       setLoading(true);
-      setError("");
       try {
         const specParams = {};
         for (const [k, v] of Object.entries(specFilters || {})) {
@@ -119,7 +118,7 @@ const ProductSearchModal = ({
         });
         setProducts(data.products || []);
       } catch (e) {
-        setError(e.message || "Не удалось загрузить товары");
+        toast.error(e.message || "Не удалось загрузить товары");
       } finally {
         setLoading(false);
       }
@@ -355,7 +354,7 @@ const ProductSearchModal = ({
             <ProductGrid
               products={visibleProducts}
               loading={loading}
-              error={error}
+              error=""
               renderActions={(p) => {
                 if (typeof onSetQuantity === "function") {
                   const qty = Math.max(0, Number(getSelectedQuantity?.(p) || 0));
@@ -402,7 +401,7 @@ const ProductSearchModal = ({
                     </button>
                   );
                 }
-                return <ProductCartActions product={p} addToCartLabel="В корзину" />;
+                return <ProductCardActions product={p} addToCartLabel="В корзину" />;
               }}
             />
           </div>

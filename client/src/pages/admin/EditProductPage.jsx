@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useCallback } from "react";
+import toast from "../../features/toast/toast";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDropzone } from "react-dropzone";
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -25,8 +26,6 @@ const EditProductPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
@@ -69,7 +68,7 @@ const EditProductPage = () => {
         currentMain ? { type: "existing", id: currentMain.id } : null,
       );
     } catch (err) {
-      setError("Ошибка загрузки товара");
+      toast.error("Ошибка загрузки товара");
     } finally {
       setLoading(false);
     }
@@ -197,7 +196,7 @@ const EditProductPage = () => {
         return next;
       });
     } catch (err) {
-      setError("Ошибка при удалении");
+      toast.error("Ошибка при удалении");
     }
   };
 
@@ -255,7 +254,7 @@ const EditProductPage = () => {
       await api.put(`/admin/products/images/${finalMainId}/set-main`);
     }
 
-    setSuccess("✅ Товар обновлен");
+    toast.success("✅ Товар обновлен");
     setTimeout(() => navigate("/admin/products"), 2000);
   };
 
@@ -279,9 +278,7 @@ const EditProductPage = () => {
     <AdminLayout>
         <h1 className={styles.adminTitle}>Редактирование товара #{id}</h1>
 
-        {error && <div className={styles.error}>{error}</div>}
-        {success && <div className={styles.success}>{success}</div>}
-
+                
         <form onSubmit={onSubmit} className={styles.productForm}>
           <div className={styles.formGrid}>
             {/* Левая колонка */}

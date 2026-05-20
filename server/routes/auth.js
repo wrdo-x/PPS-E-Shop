@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const authController = require("../controllers/authController");
+const favoritesController = require("../controllers/favoritesController");
 const { authenticateToken } = require("../middleware/auth");
 
 // Публичные маршруты
@@ -22,5 +23,13 @@ router.put(
 );
 router.put("/orders/:id/cancel", authenticateToken, authController.cancelOwnOrder);
 router.put("/orders/:id/edit", authenticateToken, authController.editOwnOrder);
+
+router.get("/favorites/ids", authenticateToken, favoritesController.getFavoriteIds);
+router.get("/favorites", authenticateToken, favoritesController.getFavorites);
+router.post(
+  "/favorites/:productId/toggle",
+  authenticateToken,
+  favoritesController.toggleFavorite,
+);
 
 module.exports = router;

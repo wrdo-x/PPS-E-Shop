@@ -4,6 +4,7 @@ const adminController = require("../controllers/adminController");
 const catalogAdminController = require("../controllers/catalogAdminController");
 const productController = require("../controllers/productController");
 const heroController = require("../controllers/heroController");
+const promotionController = require("../controllers/promotionController");
 const { authenticateToken, authorizeAdmin } = require("../middleware/auth");
 const upload = require("../middleware/upload");
 
@@ -71,6 +72,11 @@ router.put(
 router.get("/orders", adminController.getOrders);
 router.put("/orders/:id/status", adminController.updateOrderStatus);
 router.put("/orders/:id/edit", adminController.editOrder);
+
+// Временные скидки на товары
+router.get("/promotions", promotionController.getPromotions);
+router.post("/promotions", promotionController.createPromotion);
+router.delete("/promotions/:id", promotionController.cancelPromotion);
 
 // Hero banner (кастомные слайды)
 router.get("/hero/slides", heroController.getHeroSlidesAdmin);

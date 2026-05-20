@@ -30,9 +30,16 @@ const QuantityStepper = ({
   const focusedRef = useRef(false);
   const [text, setText] = useState(String(quantity));
 
-  const padding = size === "sm" ? "6px 10px" : "8px 12px";
+  const padding =
+    size === "sm" ? "4px 6px" : size === "card" ? "6px 10px" : "8px 12px";
   const inputClass =
-    size === "sm" ? `${styles.input} ${styles.inputSm}` : `${styles.input} ${styles.inputMd}`;
+    size === "sm"
+      ? `${styles.input} ${styles.inputSm}`
+      : size === "card"
+        ? `${styles.input} ${styles.inputCard}`
+        : `${styles.input} ${styles.inputMd}`;
+  const wrapClass =
+    size === "card" ? `${styles.wrap} ${styles.wrapCard}` : styles.wrap;
 
   const isMax =
     typeof maxQuantity === "number" &&
@@ -88,7 +95,7 @@ const QuantityStepper = ({
       : "Остаток на карточке неизвестен — лимит при оплате на сервере";
 
   return (
-    <div className={styles.wrap}>
+    <div className={wrapClass}>
       <button
         type="button"
         className={`btn btn-outline ${styles.btn}`}

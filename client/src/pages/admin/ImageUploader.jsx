@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from "react";
+import toast from "../../features/toast/toast";
 import { useDropzone } from "react-dropzone";
 import api from "../../services/api";
 import styles from "./ImageUploader.module.css";
@@ -6,12 +7,10 @@ import styles from "./ImageUploader.module.css";
 const ImageUploader = ({ productId, onImagesUploaded }) => {
   const [uploading, setUploading] = useState(false);
   const [images, setImages] = useState([]);
-  const [error, setError] = useState("");
 
   const onDrop = useCallback(
     async (acceptedFiles) => {
       setUploading(true);
-      setError("");
 
       const formData = new FormData();
       acceptedFiles.forEach((file) => {
@@ -29,7 +28,7 @@ const ImageUploader = ({ productId, onImagesUploaded }) => {
           onImagesUploaded(data.images);
         }
       } catch (err) {
-        setError(err.message);
+        toast.error(err.message);
       } finally {
         setUploading(false);
       }
@@ -52,7 +51,7 @@ const ImageUploader = ({ productId, onImagesUploaded }) => {
 
       setImages((prev) => prev.filter((img) => img.id !== imageId));
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -67,7 +66,7 @@ const ImageUploader = ({ productId, onImagesUploaded }) => {
         })),
       );
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -94,8 +93,7 @@ const ImageUploader = ({ productId, onImagesUploaded }) => {
       </div>
 
       {uploading && <div className={styles.uploading}>Загрузка...</div>}
-      {error && <div className={styles.error}>{error}</div>}
-
+      
       {images.length > 0 && (
         <div className={styles.imageGrid}>
           {images.map((image) => (

@@ -1,4 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import toast from "../features/toast/toast";
+import { useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import Layout from "../components/layout/Layout";
 import api from "../services/api";
@@ -6,6 +9,8 @@ import Avatar from "../components/common/Avatar";
 import SidebarMenu from "../components/common/SidebarMenu";
 import OrderItemsList from "../components/orders/OrderItemsList";
 import ProductSearchModal from "../components/products/ProductSearchModal";
+import ProductGrid from "../components/products/ProductGrid";
+import ProductCardActions from "../components/products/ProductCardActions";
 import styles from "./ProfilePage.module.css";
 import { getImageUrl, handleImageError } from "../utils/imageHelper";
 import {
@@ -19,6 +24,7 @@ import {
   isValidRuPhone,
   normalizeRuPhoneToE164,
 } from "../utils/profileValidation";
+import { clearFavorites, setFavoriteIds } from "../features/favorites/favoritesSlice";
 
 function orderStatusLabel(status) {
   switch (status) {
@@ -42,10 +48,9 @@ function orderStatusLabel(status) {
 }
 
 const ProfilePage = () => {
+  const dispatch = useDispatch();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [profile, setProfile] = useState(null);
   const [isEditing, setIsEditing] = useState(true);
   const [form, setForm] = useState({
@@ -61,6 +66,18 @@ const ProfilePage = () => {
   const [orderEditSaving, setOrderEditSaving] = useState(false);
   const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [topupSubmitting, setTopupSubmitting] = useState(false);
+  const [favoriteProducts, setFavoriteProducts] = useState([]);
+  const [favoritesLoading, setFavoritesLoading] = useState(false);
+
+  const favoriteIds = useSelector((s) => s.favorites.ids);
+
+  const visibleFavoriteProducts = useMemo(
+    () =>
+      favoriteProducts.filter((p) =>
+        favoriteIds.includes(Number(p.id)),
+      ),
+    [favoriteProducts, favoriteIds],
+  );
 
   const isAdmin = useMemo(() => {
     const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -69,6 +86,7 @@ const ProfilePage = () => {
 
   const logout = () => {
     clearAuthSession();
+    dispatch(clearFavorites());
     navigate("/");
   };
 
@@ -80,8 +98,6 @@ const ProfilePage = () => {
         onClick: () => {
           setActiveTab("settings");
           setIsEditing(true);
-          setSuccess("");
-          setError("");
         },
       },
       {
@@ -141,7 +157,6 @@ const ProfilePage = () => {
     const load = async () => {
       try {
         setLoading(true);
-        setError("");
         const data = await api.get("/auth/profile");
         setProfile(data);
         setForm({
@@ -153,20 +168,40 @@ const ProfilePage = () => {
       } catch (e) {
         if (e?.status === 401 || e?.status === 403) {
           clearAuthSession();
+          dispatch(clearFavorites());
           navigate("/login", {
             replace: true,
             state: { message: "Сессия истекла. Войдите снова." },
           });
           return;
         }
-        setError(e.message || "Не удалось загрузить профиль");
+        toast.error(e.message || "Не удалось загрузить профиль");
       } finally {
         setLoading(false);
       }
     };
 
     load();
-  }, [navigate]);
+  }, [navigate, dispatch]);
+
+  const loadFavorites = useCallback(async () => {
+    setFavoritesLoading(true);
+    try {
+      const data = await api.getFavorites();
+      const products = Array.isArray(data?.products) ? data.products : [];
+      setFavoriteProducts(products);
+      dispatch(setFavoriteIds(products.map((p) => p.id)));
+    } catch (e) {
+      toast.error(e.message || "Не удалось загрузить избранное");
+    } finally {
+      setFavoritesLoading(false);
+    }
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (activeTab !== "favorites") return;
+    loadFavorites();
+  }, [activeTab, loadFavorites]);
 
   const reloadProfile = async () => {
     const data = await api.get("/auth/profile");
@@ -175,24 +210,20 @@ const ProfilePage = () => {
 
   const cancelOrder = async (orderId) => {
     if (!window.confirm("Отменить этот заказ?")) return;
-    setError("");
-    setSuccess("");
     try {
       const r = await api.cancelOwnOrder(orderId);
       await reloadProfile();
-      setSuccess(
+      toast.success(
         r?.refundAmount > 0
           ? `Заказ отменён. Возврат: ${new Intl.NumberFormat("ru-RU").format(Number(r.refundAmount || 0))} ₽`
           : "Заказ отменён",
       );
     } catch (e) {
-      setError(e.message || "Не удалось отменить заказ");
+      toast.error(e.message || "Не удалось отменить заказ");
     }
   };
 
   const openOrderEditor = (order) => {
-    setError("");
-    setSuccess("");
     setOrderEdit(order);
     const baseItems = Array.isArray(order?.items) ? order.items : [];
     const normalized = baseItems
@@ -218,11 +249,9 @@ const ProfilePage = () => {
     if (!order?.id) return;
     const amount = Number(order.total_amount || 0);
     if (!(amount > 0)) {
-      setError("Некорректная сумма заказа для оплаты");
+      toast.error("Некорректная сумма заказа для оплаты");
       return;
     }
-    setError("");
-    setSuccess("");
     setTopupSubmitting(true);
     try {
       const response = await api.createOrderTopupPayment(order.id, {
@@ -234,9 +263,9 @@ const ProfilePage = () => {
         return;
       }
       await reloadProfile();
-      setSuccess("Заказ оплачен онлайн.");
+      toast.success("Заказ оплачен онлайн.");
     } catch (e) {
-      setError(e.message || "Не удалось оплатить заказ онлайн");
+      toast.error(e.message || "Не удалось оплатить заказ онлайн");
     } finally {
       setTopupSubmitting(false);
     }
@@ -271,7 +300,7 @@ const ProfilePage = () => {
       }))
       .filter((x) => Number.isFinite(x.id) && x.id > 0 && x.quantity > 0);
     if (!items.length) {
-      setError("Заказ не может быть пустым");
+      toast.error("Заказ не может быть пустым");
       return;
     }
 
@@ -281,8 +310,6 @@ const ProfilePage = () => {
         : "card_online";
 
     setOrderEditSaving(true);
-    setError("");
-    setSuccess("");
     try {
       const r = await api.editOwnOrder(orderEdit.id, { paymentMethod, items });
       await reloadProfile();
@@ -298,20 +325,20 @@ const ProfilePage = () => {
             window.location.assign(topup.confirmationUrl);
             return;
           }
-          setSuccess("Платеж на доплату создан.");
+          toast.success("Платеж на доплату создан.");
         } else {
-          setSuccess("Заказ обновлён и зарезервирован.");
+          toast.success("Заказ обновлён и зарезервирован.");
         }
       } else if (refund > 0) {
-        setSuccess(
+        toast.success(
           `${r?.message || "Заказ обновлён"}. Возврат: ${new Intl.NumberFormat("ru-RU").format(refund)} ₽`,
         );
       } else {
-        setSuccess(r?.message || "Заказ обновлён");
+        toast.success(r?.message || "Заказ обновлён");
       }
       closeOrderEditor();
     } catch (e) {
-      setError(e.message || "Не удалось обновить заказ");
+      toast.error(e.message || "Не удалось обновить заказ");
     } finally {
       setOrderEditSaving(false);
     }
@@ -343,8 +370,6 @@ const ProfilePage = () => {
   const save = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setError("");
-    setSuccess("");
     try {
       const data = await api.put("/auth/profile", {
         first_name: form.first_name?.trim(),
@@ -355,7 +380,7 @@ const ProfilePage = () => {
         avatar_url: form.avatar_url || null,
       });
 
-      setSuccess("Профиль обновлён");
+      toast.success("Профиль обновлён");
       setProfile((prev) => ({ ...prev, user: data.user }));
       setIsEditing(false);
 
@@ -363,15 +388,13 @@ const ProfilePage = () => {
       const oldUser = JSON.parse(localStorage.getItem("user") || "{}");
       localStorage.setItem("user", JSON.stringify({ ...oldUser, ...data.user }));
     } catch (e2) {
-      setError(e2.message || "Не удалось сохранить профиль");
+      toast.error(e2.message || "Не удалось сохранить профиль");
     } finally {
       setSaving(false);
     }
   };
 
   const cancelEditing = () => {
-    setSuccess("");
-    setError("");
     setForm({
       first_name: profile?.user?.first_name || "",
       last_name: profile?.user?.last_name || "",
@@ -420,10 +443,8 @@ const ProfilePage = () => {
         </div>
 
         {loading && <p>Загрузка…</p>}
-        {error && <div className={styles.error}>{error}</div>}
-        {success && <div className={styles.success}>{success}</div>}
-
-        {!loading && !error && (
+                
+        {!loading && (
           <>
             <div className={styles.profileLayout}>
               <SidebarMenu title="Навигация" items={profileMenuItems} className={styles.profileSidebar} />
@@ -695,7 +716,13 @@ const ProfilePage = () => {
                 {activeTab === "favorites" && (
                   <div className={styles.card}>
                     <h2 className={styles.ordersTitle}>Избранное</h2>
-                    <div className={styles.emptyOrders}>Раздел пока пуст.</div>
+                    <ProductGrid
+                      products={visibleFavoriteProducts}
+                      loading={favoritesLoading}
+                      error=""
+                      emptyLabel="В избранном пока ничего нет"
+                      renderActions={(p) => <ProductCardActions product={p} />}
+                    />
                   </div>
                 )}
               </section>

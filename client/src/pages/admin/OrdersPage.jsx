@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import toast from "../../features/toast/toast";
 import { useNavigate } from "react-router-dom";
 import AdminLayout from "../../components/admin/AdminLayout";
 import ProductSearchModal from "../../components/products/ProductSearchModal";
@@ -28,7 +29,6 @@ function statusLabel(status) {
 const OrdersPage = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [orders, setOrders] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -39,7 +39,6 @@ const OrdersPage = () => {
   const [productPickerOpen, setProductPickerOpen] = useState(false);
 
   const load = useCallback(async () => {
-    setError("");
     setLoading(true);
     try {
       const data = await api.getAdminOrders({
@@ -48,7 +47,7 @@ const OrdersPage = () => {
       });
       setOrders(Array.isArray(data?.orders) ? data.orders : []);
     } catch (e) {
-      setError(e.message || "Не удалось загрузить заказы");
+      toast.error(e.message || "Не удалось загрузить заказы");
     } finally {
       setLoading(false);
     }
@@ -79,12 +78,11 @@ const OrdersPage = () => {
   }, [orders, searchTerm]);
 
   const setStatus = async (id, status) => {
-    setError("");
     try {
       await api.updateAdminOrderStatus(id, status);
       await load();
     } catch (e) {
-      setError(e.message || "Не удалось изменить статус");
+      toast.error(e.message || "Не удалось изменить статус");
     }
   };
 
@@ -151,11 +149,10 @@ const OrdersPage = () => {
       }))
       .filter((x) => Number.isFinite(x.id) && x.id > 0 && x.quantity > 0);
     if (!items.length) {
-      setError("Заказ не может быть пустым");
+      toast.error("Заказ не может быть пустым");
       return;
     }
     setOrderEditSaving(true);
-    setError("");
     try {
       const r = await api.editAdminOrder(orderModal.id, {
         paymentMethod:
@@ -168,11 +165,11 @@ const OrdersPage = () => {
       const extra = Number(r?.extraCharge || 0);
       const refund = Number(r?.refundAmount || 0);
       if (extra > 0) {
-        setError(
+        toast.error(
           `Заказ обновлён, нужна доплата ${new Intl.NumberFormat("ru-RU").format(extra)} ₽. Статус переведён в "Зарезервирован".`,
         );
       } else if (refund > 0) {
-        setError(
+        toast.error(
           `Заказ обновлён. Возврат клиенту: ${new Intl.NumberFormat("ru-RU").format(refund)} ₽.`,
         );
       }
@@ -180,11 +177,11 @@ const OrdersPage = () => {
       closeOrderModal();
     } catch (e) {
       if (e?.status === 404) {
-        setError(
+        toast.error(
           "Маршрут редактирования заказа не найден. Перезапустите backend, чтобы подхватился новый endpoint /api/admin/orders/:id/edit.",
         );
       } else {
-        setError(e.message || "Не удалось изменить заказ");
+        toast.error(e.message || "Не удалось изменить заказ");
       }
     } finally {
       setOrderEditSaving(false);
@@ -194,8 +191,7 @@ const OrdersPage = () => {
   return (
     <AdminLayout>
       <h1 className={styles.adminTitle}>Управление заказами пользователей</h1>
-      {error && <div className={styles.error}>{error}</div>}
-
+      
       <div className={styles.adminSection}>
         <div className={styles.ordersToolbar}>
           <input

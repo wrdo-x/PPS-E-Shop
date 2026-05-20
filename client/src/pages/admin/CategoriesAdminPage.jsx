@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import toast from "../../features/toast/toast";
 import { useNavigate } from "react-router-dom";
 import AdminLayout from "../../components/admin/AdminLayout";
 import api from "../../services/api";
@@ -17,8 +18,6 @@ const makeSchemaFieldRow = (field = {}) => ({
 const CategoriesAdminPage = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
 
@@ -38,7 +37,6 @@ const CategoriesAdminPage = () => {
   const [schemaFields, setSchemaFields] = useState([]);
 
   const load = useCallback(async () => {
-    setError("");
     try {
       const [c, b] = await Promise.all([
         api.get("/categories"),
@@ -47,7 +45,7 @@ const CategoriesAdminPage = () => {
       setCategories(Array.isArray(c) ? c : []);
       setBrands(Array.isArray(b) ? b : []);
     } catch (e) {
-      setError(e.message || "Не удалось загрузить данные");
+      toast.error(e.message || "Не удалось загрузить данные");
     } finally {
       setLoading(false);
     }
@@ -84,8 +82,6 @@ const CategoriesAdminPage = () => {
 
   const addCategory = async (e) => {
     e.preventDefault();
-    setError("");
-    setSuccess("");
     try {
       await api.post("/admin/categories", {
         name: catName.trim(),
@@ -93,17 +89,15 @@ const CategoriesAdminPage = () => {
       });
       setCatName("");
       setCatDesc("");
-      setSuccess("Категория добавлена");
+      toast.success("Категория добавлена");
       await load();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
   const addBrand = async (e) => {
     e.preventDefault();
-    setError("");
-    setSuccess("");
     try {
       await api.post("/admin/brands", {
         name: brandName.trim(),
@@ -111,23 +105,21 @@ const CategoriesAdminPage = () => {
       });
       setBrandName("");
       setBrandCountry("");
-      setSuccess("Бренд добавлен");
+      toast.success("Бренд добавлен");
       await load();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
   const deleteCategory = async (id) => {
     if (!window.confirm("Удалить категорию?")) return;
-    setError("");
-    setSuccess("");
     try {
       await api.delete(`/admin/categories/${id}`);
-      setSuccess("Категория удалена");
+      toast.success("Категория удалена");
       await load();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -188,7 +180,7 @@ const CategoriesAdminPage = () => {
       await api.put(`/admin/categories/${schemaOpenId}/spec-schema`, {
         spec_schema: parsed,
       });
-      setSuccess("Схема характеристик сохранена");
+      toast.success("Схема характеристик сохранена");
       await load();
       closeSchema();
     } catch (e) {
@@ -216,25 +208,21 @@ const CategoriesAdminPage = () => {
 
   const deleteBrand = async (id) => {
     if (!window.confirm("Удалить бренд?")) return;
-    setError("");
-    setSuccess("");
     try {
       await api.delete(`/admin/brands/${id}`);
-      setSuccess("Бренд удалён");
+      toast.success("Бренд удалён");
       await load();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
   const importCategoriesJson = async () => {
-    setError("");
-    setSuccess("");
     let parsed;
     try {
       parsed = JSON.parse(categoriesJson);
     } catch (e) {
-      setError(`Категории JSON: ${e.message}`);
+      toast.error(`Категории JSON: ${e.message}`);
       return;
     }
     setImportBusy(true);
@@ -247,23 +235,21 @@ const CategoriesAdminPage = () => {
       ]
         .filter(Boolean)
         .join(" · ");
-      setSuccess(`Импорт категорий: ${summary}`);
+      toast.success(`Импорт категорий: ${summary}`);
       await load();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     } finally {
       setImportBusy(false);
     }
   };
 
   const importBrandsJson = async () => {
-    setError("");
-    setSuccess("");
     let parsed;
     try {
       parsed = JSON.parse(brandsJson);
     } catch (e) {
-      setError(`Бренды JSON: ${e.message}`);
+      toast.error(`Бренды JSON: ${e.message}`);
       return;
     }
     setImportBusy(true);
@@ -276,10 +262,10 @@ const CategoriesAdminPage = () => {
       ]
         .filter(Boolean)
         .join(" · ");
-      setSuccess(`Импорт брендов: ${summary}`);
+      toast.success(`Импорт брендов: ${summary}`);
       await load();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     } finally {
       setImportBusy(false);
     }
@@ -296,9 +282,6 @@ const CategoriesAdminPage = () => {
   return (
     <AdminLayout>
         <h1 className={adminStyles.adminTitle}>Категории и бренды</h1>
-
-        {error && <div className={adminStyles.error}>{error}</div>}
-        {success && <div className={adminStyles.success}>{success}</div>}
 
         <div className={styles.grid}>
           <section className={styles.card}>

@@ -1,0 +1,52 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--medium-gray);
+  background: var(--white);
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  color: var(--text-light, #94a3b8);
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: #fda4af;
+  color: #e11d48;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.btnMd {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+}
+
+.btnSm {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.btnSm .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.active {
+  color: #e11d48;
+  border-color: #fecdd3;
+  background: #fff1f2;
+}
+
+.icon {
+  display: block;
+}
